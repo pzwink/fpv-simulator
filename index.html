@@ -154,7 +154,7 @@
 #captures {max-height:160px;overflow:auto}
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0f1418; color: #e8eef2; font: 500 17px/1.4 system-ui, sans-serif; }
 </style>
-<link rel="stylesheet" href="flight.css?v=20261227-mn13">
+<link rel="stylesheet" href="flight.css?v=20261227-mn14">
 </head>
 <body>
   <!-- Safari notice: shown only in Safari (no Web Serial, so the RC-N3 cannot connect) -->
@@ -437,8 +437,8 @@
 </div>
 <script>
   // Use one revision across the local module graph, including nested imports.
-  const revision = '20261227-mn13';
-  const modules = 'airframe airframe-fpv avenue bench bluehouse bungalow campus capture craft controls display driver duo parade link foliage gateguide hall handling history input kid kit lab landmarks landscape main merge minimap missions nave motion3 neighborhood observer physics pipeline quality racetrack circuit civic place rc remote-buttons remote-panel scenery sites sim-return surfaces trail tricks venues whitehouse world'.split(' ');
+  const revision = '20261227-mn14';
+  const modules = 'airframe airframe-fpv avenue bench bluehouse bungalow campus capture cavern craft controls display dragon driver duo parade link foliage gateguide hall handling history input kid kit lab landmarks landscape main merge minimap missions nave motion3 neighborhood observer physics pipeline quality racetrack circuit civic place rc remote-buttons remote-panel scenery sites sim-return surfaces trail tricks venues whitehouse world'.split(' ');
   const map = document.createElement('script');
   map.type = 'importmap';
   map.textContent = JSON.stringify({ imports: Object.fromEntries(modules.map(name => {

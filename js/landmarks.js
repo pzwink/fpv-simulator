@@ -4,7 +4,7 @@
 // measured in the laser scan; the fronts are modelled freely after what stands
 // there. Signs only say what kind of shop it is.
 import { lambert } from './campus.js';
-import { groundAt } from './place.js';
+import { HOLE, groundAt } from './place.js';
 import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, FLAT, NAVY, RED, STONE, Site, TAR, WHITE, into, pictures } from './sites.js';
 import { AVENUE, AVENUE_PAVED, COLOURS, avenue } from './avenue.js';
 import { PARADE, PARADE_OPEN, PARADE_PAVED, parade } from './parade.js';
@@ -508,6 +508,7 @@ export function landmarks(town) {
 }
 // what the scan took for a tree may have been a porch or a wall
 export const taken = (town, x, z) => {
+  if (Math.hypot(x - HOLE.x, z - HOLE.z) < HOLE.r + 5) return true;
   const [u, v] = into(SCHOOL, x, z);
   if (Math.abs(u) < 6 && ((v > -12 && v < 0) || (v > 160 && v < 178))) return true;
   if (Math.abs(u) < 14 && v > -12 && v < 41) return true; // nothing grows in the hall

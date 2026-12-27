@@ -1255,7 +1255,7 @@ function updateHud(cam) {
       `<span class="chip mono">${fmtTime(game.flightTime)}</span>`;
     hud.gimbal.style.display = settings.view === 'fpv' ? '' : 'none';
     hud.telem.innerHTML = [
-      ['Height', Math.max(0,alt).toFixed(1), 'm'],
+      ['Height', (world.cavern && alt < -2 ? alt : Math.max(0,alt)).toFixed(1), 'm'],
       ['From home',dist.toFixed(0),'m'],
       ['Speed',hsp.toFixed(1),'m/s'],
       ['Climb',drone.vel.y.toFixed(1),'m/s']
@@ -1511,7 +1511,7 @@ function clearView(cam) {
   let near = 0.05;
   for (const [n, free] of NEAR) {
     const need = cam.near >= n ? free : free * 1.25; // no switching to and fro
-    if (p.y - world.ground(p.x, p.z) > need && room > need && !world.collides(p, need)) {
+    if (p.y - world.ground(p.x, p.z, p.y) > need && room > need && !world.collides(p, need)) {
       near = n;
       break;
     }
@@ -1559,7 +1559,7 @@ function placeCameras(dt) {
   const radius = 1.84 - 0.58 * orbit.zoom;
   const range = Math.cos(elev) * radius;
   chaseCam.position.set(Math.sin(yaw) * range, Math.sin(elev) * radius, Math.cos(yaw) * range).add(drone.pos);
-  chaseCam.position.y = Math.max(world.ground(chaseCam.position.x, chaseCam.position.z) + 0.15, chaseCam.position.y);
+  chaseCam.position.y = Math.max(world.ground(chaseCam.position.x, chaseCam.position.z, chaseCam.position.y) + 0.15, chaseCam.position.y);
   // Keep the camera out of rocks, buildings and containers by pulling it in
   // toward the drone. Thin things (gates, wires, poles, fences) are ignored
   // so flying through a gate doesn't make the camera jump, and the pull is
@@ -1744,6 +1744,7 @@ function frame(now) {
       (missing ? ' · out of view, zoom out or turn tracking on' : settings.groundTrack ? ' · tracking' : ' · fixed direction');
   }
   world.kid?.update(isPaused() ? 0 : dt, drone);
+  world.cavern?.update(isPaused() ? 0 : dt, drone, cam, world, settings.sound);
   if (duo.on) duo.film(cam);
   view.style.cursor = settings.view === 'chase' ? (orbit.id === null ? 'grab' : 'grabbing') : '';
   world.update(dt, now / 1000, cam);

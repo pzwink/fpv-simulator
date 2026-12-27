@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pavement, replaced } from '../js/landmarks.js';
+import { Beast } from '../js/dragon.js';
 import { Runner } from '../js/kid.js';
+import { floorAt, roofAt as rockAt } from '../js/cavern.js';
 import { roofAt, wing } from '../js/neighborhood.js';
 const map = JSON.parse(await readFile(new URL('../assets/neighborhood.json', import.meta.url), 'utf8'));
 
@@ -89,7 +91,7 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
 test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
   const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
   const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
-  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'bluehouse', 'whitehouse'])
+  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse'])
     for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
 });
 
@@ -127,4 +129,58 @@ test('left alone, the kid fetches the book and reads on', () => {
   for (let i = 0; i < 80 * 60; i++) kid.step(1 / 80, d);
   assert.equal(kid.state, 'walk');
   assert.equal(kid.book, null);
+});
+
+test('the dragon sleeps until something bumps into it, and curls up again when left alone', () => {
+  const beast = new Beast({ floorAt, hoard: [0, 78], random: () => 0.5 });
+  const run = (s, p, here = true) => {
+    for (let i = 0; i < s * 60; i++) beast.step(1 / 60, { p, here });
+  };
+  run(20, [0, -45, 30]);
+  run(5, [0, -48, 75]); // close, but not touching
+  assert.equal(beast.state, 'sleep');
+  run(0.1, beast.line[6]);
+  assert.equal(beast.state, 'wake');
+  assert.deepEqual(beast.events.slice(0, 1), ['wake']);
+  run(8, [4, -48, 56]);
+  assert.equal(beast.state, 'hunt');
+  assert.ok(beast.misses > 0 || beast.strike);
+  run(20, [0, 5, 0], false);
+  assert.equal(beast.state, 'sleep');
+});
+
+test('the dragon strikes with claws, jaws and tail, and always misses', () => {
+  let k = 11;
+  const random = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+  const kinds = new Set();
+  let [near, strikes] = [1e9, 0];
+  for (const speed of [0, 4, 12, 16]) {
+    const beast = new Beast({ floorAt, hoard: [0, 78], random });
+    beast.go('hunt');
+    beast.awake = 1;
+    let p = [3, -47, 54];
+    let to = [...p];
+    for (let i = 0; i < 60 * 90; i++) {
+      // to and fro round the hoard, or hanging still
+      const d = to.map((q, j) => q - p[j]);
+      const l = Math.hypot(...d);
+      if (l < 1) to = [random() * 50 - 25, -56 + random() * 22, 46 + random() * 56];
+      else if (speed) p = p.map((q, j) => q + ((d[j] / l) * speed) / 60);
+      const hit = beast.step(1 / 60, { p, here: true });
+      if (hit) p = p.map((q, j) => q + hit.n[j] * Math.min(0.4, hit.deep)); // its skin pushes the drone away
+      if (!beast.strike) continue;
+      kinds.add(beast.strike.kind);
+      const part = { claw: () => [beast.paws[beast.strike.side]], bite: () => [beast.line[11]], tail: () => beast.line.slice(0, 5) }[beast.strike.kind]();
+      for (const q of part) near = Math.min(near, Math.hypot(...q.map((v, j) => v - p[j])));
+    }
+    strikes += beast.misses;
+  }
+  assert.ok(strikes > 60, `${strikes} strikes`);
+  assert.deepEqual([...kinds].sort(), ['bite', 'claw', 'tail']);
+  assert.ok(near > 2.5, `${near} m`);
+});
+
+test('the cavern has room between floor and roof', () => {
+  for (const [x, z] of [[0, 0], [0, 34], [0, 78], [-30, 60], [30, 20], [0, 105]]) assert.ok(rockAt(x, z) - floorAt(x, z) > 14, `${x}, ${z}`);
+  assert.ok(rockAt(0, 0) < -10);
 });

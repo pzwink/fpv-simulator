@@ -68,7 +68,8 @@ assets/neighborhood.json (Ohio Neighborhood)
   drawn freely after photographs, or made up where none was found; no
   photograph is included and their signs are invented. The practice
   hall inside the school (js/hall.js), the inside of the church
-  (js/nave.js) and the kid on the field (js/kid.js) are made up
+  (js/nave.js), the kid on the field (js/kid.js), the hole in the lawn
+  with the cavern below (js/cavern.js) and its dragon (js/dragon.js) are made up
 
 DJI RC Motion 3 protocol and tilt maths (js/motion3.js), test data
   rc-motion-3-gamepad, https://github.com/MiloGrabie/rc-motion-3-gamepad

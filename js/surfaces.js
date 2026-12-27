@@ -1,4 +1,4 @@
-import { BOUNDS, F1, FIELD, NTU, OHIO } from './place.js';
+import { BOUNDS, F1, FIELD, HOLE, NTU, OHIO } from './place.js';
 import * as THREE from '../vendor/three.module.js';
 import { photo } from './kit.js';
 
@@ -250,6 +250,7 @@ const KIND = {
     diffuseColor.rgb *= .30 + .55 * a.g + .75 * b.b;
     h = .10 * a.g + .05 * b.b;` },
   ground: { tex: 'grass', code: `
+    ${OHIO ? `if (distance(wp.xz, vec2(${n2(HOLE.x)}, ${n2(HOLE.z)})) < ${(HOLE.r + 0.2).toFixed(2)}) discard;` : ''}
     vec3 field = fieldColor(wp.xz);
     vec4 b = texture2D(uNoise, wp.xz * .19), c = texture2D(uNoise, wp.xz * 1.13), d = texture2D(uNoise, wp.xz * 5.7);
     vec3 p = px(wp.xz * .47, .9) / TONE, q = texture2D(uTexC, wp.xz * .113 + .3).rgb / TONE;

@@ -85,11 +85,17 @@ export const groundAt = F1
   : OHIO
     ? (x, z) => (land.fine ? sample(land.fine, onto(x, BOUNDS.x), onto(z, BOUNDS.z)) : 0)
     : () => 0;
+// a hole in the lawn of the neighbourhood; what lies below it is in js/cavern.js,
+// which also says how deep the floor is there
+export const HOLE = { x: -19.5, z: 327, r: 6 };
+export const deep = { at: null };
 // floors inside buildings, in axes of their own: {x, z, c, s, u0, u1, v0, v1, y}
 export const floors = [];
 // where a drone can stand: a floor if there is one, else the ground
 // of a raised floor only the upper side counts: h is the height of the drone
 export const standAt = (x, z, h = -Infinity) => {
+  const below = deep.at?.(x, z, h) ?? null;
+  if (below !== null) return below;
   let y = groundAt(x, z);
   for (const f of floors) {
     if (f.raised && h < f.y - 0.05) continue;

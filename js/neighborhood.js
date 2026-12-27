@@ -7,8 +7,9 @@
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
 import { known as painted, landmarks, pavement, replaced, taken } from './landmarks.js';
+import { Cavern, touch } from './cavern.js';
 import { Kid } from './kid.js';
-import { BOUNDS, FIELD, groundAt, hood, standAt } from './place.js';
+import { BOUNDS, FIELD, HOLE, groundAt, hood, standAt } from './place.js';
 import { shared, surface } from './surfaces.js';
 import { Grass, Nature, chance } from './foliage.js';
 import { Scatter } from './kit.js';
@@ -182,11 +183,12 @@ export class NeighborhoodWorld extends CampusWorld {
     this.shell.build(s);
     this._buildHoverTarget();
     this.kid = new Kid(s);
+    this.cavern = new Cavern(s);
     this._updateScenery = addSky(s);
   }
 
-  ground(x, z) {
-    return standAt(x, z);
+  ground(x, z, h) {
+    return standAt(x, z, h);
   }
 
   // ---------- solid things ----------
@@ -196,6 +198,8 @@ export class NeighborhoodWorld extends CampusWorld {
     this._file({ bar: [a, b], thick }, Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[2], b[2]) - m, Math.max(a[2], b[2]) + m);
   }
   _touch(p, r, bulky = false) {
+    const rock = this.cavern ? touch(p.x, p.y, p.z, r) : null;
+    if (rock !== null) return rock;
     for (const q of this.cells.get(Math.floor(p.x / HASH) * 4096 + Math.floor(p.z / HASH)) ?? []) {
       if (q.wing) {
         const [u, v] = local(q.wing, p.x, p.z);
@@ -233,7 +237,7 @@ export class NeighborhoodWorld extends CampusWorld {
     return false;
   }
   blocked(x, z, margin = 0) {
-    if (Math.hypot(x, z) < 10 + margin) return true;
+    if (Math.hypot(x, z) < 10 + margin || Math.hypot(x - HOLE.x, z - HOLE.z) < HOLE.r + 3 + margin) return true;
     return !!this._touch({ x, y: groundAt(x, z) + 1, z }, 2 + margin);
   }
   // a turned box that may be hit
@@ -316,6 +320,15 @@ export class NeighborhoodWorld extends CampusWorld {
     g.fillRect(0.6 - TRACK[1], -76, TRACK[1] - TRACK[0], 138);
     g.restore();
     fill(TURF.flatMap(([u, v]) => onField(u, v).map((q) => q * 10)), '#f0f');
+    // bare earth round the hole in the lawn
+    g.fillStyle = '#00f';
+    g.beginPath();
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const r = HOLE.r + 1.6 + 1.3 * chance(i, 3);
+      g.lineTo(HOLE.x + Math.cos(a) * r, HOLE.z + Math.sin(a) * r);
+    }
+    g.fill();
     const t = new THREE.CanvasTexture(c);
     t.flipY = false;
     t.anisotropy = 8;
