@@ -26,7 +26,7 @@ const CELL = {
   board: [512, 512, 512, 192], poster: [1024, 512, 128, 192], poster2: [1152, 512, 128, 192], modern: [1280, 512, 256, 256],
   square: [0, 1024, 256, 256], round: [256, 1024, 256, 256], ribbon: [512, 1024, 512, 256], bay: [1024, 1024, 512, 512], // library, town hall
   dark: [1536, 1024, 256, 256], shutters: [1792, 1024, 256, 256], pair: [1536, 1280, 256, 256], garage: [1792, 1280, 256, 256],
-  lattice: [0, 1280, 256, 384], portal: [256, 1280, 256, 384], gothic: [512, 1280, 128, 384], panel: [640, 1280, 128, 256], oval: [768, 1280, 128, 256], hung: [896, 1280, 128, 256], // churches, house doors, a dark sash window
+  lattice: [0, 1280, 256, 384], portal: [256, 1280, 256, 384], gothic: [512, 1280, 128, 384], panel: [640, 1280, 128, 256], oval: [768, 1280, 128, 256], hung: [896, 1280, 128, 256], plain: [896, 1536, 128, 128], // churches, house doors, a dark sash window
 };
 const SIGNS = ['PIZZA', 'BOOKS', 'CAFÉ', 'COFFEE', 'ICE CREAM', 'BAKERY', 'TOYS', 'FLOWERS', 'GRILL', 'BARBER', 'CANDLES', 'GIFTS', 'MUSIC', 'BICYCLES', 'NOODLES', 'WINE', 'CINEMA', 'MARKET', 'DELI', 'HARDWARE'];
 SIGNS.forEach((s, i) => (CELL[s] = [(i % 8) * 256, 832 + Math.floor(i / 8) * 64, 256, 64]));
@@ -248,6 +248,10 @@ export function pictures() {
     g.beginPath();
     g.ellipse(832, 1408, 46, 108, 0, 0, 7);
     g.fill();
+    // plain white sash window
+    box('#e9e8e2', 896, 1536, 128, 128);
+    pane(904, 1542, 112, 53);
+    pane(904, 1603, 112, 55);
     // sash window in a dark frame, small panes above
     box('#17130f', 896, 1280, 128, 256);
     pane(905, 1289, 110, 114);

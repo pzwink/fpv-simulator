@@ -39,12 +39,11 @@ function courses(rows, wide, tones, gap, seed) {
   });
 }
 
-export function blueHouse(town) {
-  const shakes = lambert('#ffffff', 'plain', { map: courses(12, 38, ['#e9e9e9', '#dedede', '#f4f4f4', '#d6d6d6'], '#8b8b8b', 5) });
-  const ledge = lambert('#ffffff', 'plain', { map: courses(14, 90, ['#857c72', '#988d80', '#726b64', '#a89d8f', '#7d746b', '#6c6863'], '#4c463f', 11) });
-  const { siding, shingle, trim, stone, wood, metal, shell } = town;
+// round bushes of leaf tufts: returns (u, v, radius, height, colour) => ...
+export function planter(town, g) {
+  const { trim, shell } = town;
   // a tuft of leaves with nothing between them
-  const leaves = lambert('#ffffff', 'plain', { side: 2, alphaTest: 0.5, map: canvas(256, 256, (g) => {
+  const leaves = (town.tufts ??= lambert('#ffffff', 'plain', { side: 2, alphaTest: 0.5, map: canvas(256, 256, (g) => {
     for (let i = 0, q = 3; i < 210; i++) {
       q = (q * 16807) % 2147483647;
       const [a, r] = [(q % 6283) / 1000, Math.sqrt(((q >> 8) % 1000) / 1000) * 108];
@@ -53,7 +52,28 @@ export function blueHouse(town) {
       g.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 15, 8, q % 7, 0, 7);
       g.fill();
     }
-  }) });
+  }) }));
+  return (u, v, r, h, color) => {
+    const [x, z] = g.spot(u, v);
+    const up = [[-0.3, 0.75], [0.3, 0.97], [0.55, 1], [0.78, 0.8], [0.93, 0.48], [1, 0]];
+    shell.turned(trim, x, z, up.map(([y, k]) => [g.base + (y < 0 ? y : y * h * 0.86), k * r * 0.86]), color.map((q) => q * 0.35), 7);
+    const n = Math.round(50 + 60 * r);
+    for (let i = 0; i < n; i++) {
+      // tufts all over it, lying more or less along its surface
+      const [y, a, t] = [(i + 0.5) / n, i * 2.4, 0.16 + 0.12 * r];
+      const k = (y < 0.5 ? 0.9 + 0.2 * y : Math.sqrt(1 - ((y - 0.5) / 0.52) ** 2)) * r;
+      const [c, e, lean] = [Math.cos(a), Math.sin(a), 0.25 + y * 1.1 + 0.4 * Math.sin(i * 5.1)];
+      const P = (m, o) => [x + c * (k - o * Math.sin(lean)) - e * m, g.base + 0.06 + y * h + o * Math.cos(lean), z + e * (k - o * Math.sin(lean)) + c * m];
+      shell.quad(leaves, P(t, -t), P(-t, -t), P(-t, t), P(t, t), color.map((q) => q * (0.75 + 0.5 * y + 0.35 * Math.sin(i * 3.7))), [0, 0, 1, 0, 1, 1, 0, 1]);
+    }
+    town.solidRound(x, z, r * 0.9, g.base, g.base + h * 0.9);
+  };
+}
+
+export function blueHouse(town) {
+  const shakes = lambert('#ffffff', 'plain', { map: courses(12, 38, ['#e9e9e9', '#dedede', '#f4f4f4', '#d6d6d6'], '#8b8b8b', 5) });
+  const ledge = lambert('#ffffff', 'plain', { map: courses(14, 90, ['#857c72', '#988d80', '#726b64', '#a89d8f', '#7d746b', '#6c6863'], '#4c463f', 11) });
+  const { siding, shingle, trim, stone, wood, metal, shell } = town;
   const g = placed(town, S, [[-6.6, -4.5], [-8.9, 3.6], [6.6, 4.5]], 0);
   const roof = (kind, ...size) => {
     const w = g.wing(kind, ...size);
@@ -263,21 +283,7 @@ export function blueHouse(town) {
   sashes(inner, 1.05, 4.4, 1, 0.8, 1.5);
 
   // ---------- the front garden: low green, a row of flower pots, a little library ----------
-  const bush = (u, v, r, h, color) => {
-    const [x, z] = g.spot(u, v);
-    const up = [[-0.3, 0.75], [0.3, 0.97], [0.55, 1], [0.78, 0.8], [0.93, 0.48], [1, 0]];
-    shell.turned(trim, x, z, up.map(([y, k]) => [g.base + (y < 0 ? y : y * h * 0.86), k * r * 0.86]), color.map((q) => q * 0.35), 7);
-    const n = Math.round(50 + 60 * r);
-    for (let i = 0; i < n; i++) {
-      // tufts all over it, lying more or less along its surface
-      const [y, a, t] = [(i + 0.5) / n, i * 2.4, 0.16 + 0.12 * r];
-      const k = (y < 0.5 ? 0.9 + 0.2 * y : Math.sqrt(1 - ((y - 0.5) / 0.52) ** 2)) * r;
-      const [c, e, lean] = [Math.cos(a), Math.sin(a), 0.25 + y * 1.1 + 0.4 * Math.sin(i * 5.1)];
-      const P = (m, o) => [x + c * (k - o * Math.sin(lean)) - e * m, g.base + 0.06 + y * h + o * Math.cos(lean), z + e * (k - o * Math.sin(lean)) + c * m];
-      shell.quad(leaves, P(t, -t), P(-t, -t), P(-t, t), P(t, t), color.map((q) => q * (0.75 + 0.5 * y + 0.35 * Math.sin(i * 3.7))), [0, 0, 1, 0, 1, 1, 0, 1]);
-    }
-    town.solidRound(x, z, r * 0.9, g.base, g.base + h * 0.9);
-  };
+  const bush = planter(town, g);
   for (const [u, v, r, h] of [[-9.75, -0.35, 0.55, 0.95], [-9.8, 0.6, 0.52, 0.9], [-9.75, 1.5, 0.55, 0.95], [-9.8, 2.4, 0.5, 0.88], [-9.95, -5.2, 0.8, 1.25], [-8.9, -5.75, 0.75, 1.45], [-9.6, -4.35, 0.3, 1.5]]) bush(u, v, r, h, HEDGE);
   bush(-9.7, 3.95, 0.95, 1.25, MAPLE);
   bush(-4.6, 5.25, 0.5, 0.95, MAPLE);

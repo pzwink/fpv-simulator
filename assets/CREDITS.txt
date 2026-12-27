@@ -63,7 +63,8 @@ assets/neighborhood.json (Ohio Neighborhood)
   backs, houses hidden by trees, the poles and everything beyond the edge of
   the map are made up.
   Some buildings and shops (js/landmarks.js, js/civic.js, js/avenue.js,
-  js/parade.js, js/bungalow.js, js/bluehouse.js) are modelled by hand: measured in the laser scan, their fronts
+  js/parade.js, js/bungalow.js, js/bluehouse.js,
+  js/whitehouse.js) are modelled by hand: measured in the laser scan, their fronts
   drawn freely after photographs, or made up where none was found; no
   photograph is included and their signs are invented. The practice
   hall inside the school (js/hall.js) is made up
