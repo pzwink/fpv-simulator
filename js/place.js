@@ -85,3 +85,15 @@ export const groundAt = F1
   : OHIO
     ? (x, z) => (land.fine ? sample(land.fine, onto(x, BOUNDS.x), onto(z, BOUNDS.z)) : 0)
     : () => 0;
+// floors inside buildings, in axes of their own: {x, z, c, s, u0, u1, v0, v1, y}
+export const floors = [];
+// where a drone can stand: a floor if there is one, else the ground
+export const standAt = (x, z) => {
+  let y = groundAt(x, z);
+  for (const f of floors) {
+    const [dx, dz] = [x - f.x, z - f.z];
+    const [u, v] = [dx * f.c + dz * f.s, -dx * f.s + dz * f.c];
+    if (u > f.u0 && u < f.u1 && v > f.v0 && v < f.v1) y = Math.max(y, f.y);
+  }
+  return y;
+};

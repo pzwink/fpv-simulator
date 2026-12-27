@@ -1625,6 +1625,24 @@ const COURSES = {
   },
 };
 
+// indoors, in the practice hall of the Ohio school (js/hall.js): [u, v, height
+// above the floor, the way to fly], in the axes of the school
+const inHall = (u, v) => [-10.2 + u * Math.cos(0.0548) - v * Math.sin(0.0548), 141.9 + u * Math.sin(0.0548) + v * Math.cos(0.0548)];
+const hallGate = ([u, v, h, du, dv]) => {
+  const [[x, z], [x1, z1]] = [inHall(u, v), inHall(u + du, v + dv)];
+  return { x, z, y: 0.3 + h, dir: [x1 - x, z1 - z] };
+};
+const HALL_COURSE = {
+  id: 'hall',
+  name: 'School hall course',
+  color: '#ff7a1a',
+  desc: 'Indoors: 8 gates through the practice hall of the school. Left lane: five hoops. Round the back, then the raised tunnel and the long one, the slalom poles, and home over and under the bars. The clock starts at gate 1. N mode recommended.',
+  gates: [[9.6, 10.6, 1.8, 0, 1], [9.6, 31, 2, 0, 1], [0, 35.4, 2, -1, 0], [-9.8, 31.4, 2.25, 0, -1], [-9.8, 10.2, 1.2, 0, -1], [0, 11, 1.5, 0, 1], [4.9, 30.7, 1.9, 0, -1], [4.9, 10.4, 1.8, 0, -1]].map(hallGate),
+  size: { w: 2, h: 1.6 },
+  venue: () => {},
+  start: (([x, z]) => ({ x, z, y: 1.7, yaw: Math.PI - 0.0548 }))(inHall(0, 1)),
+};
+
 class GateCourse extends Mission {
   constructor(ctx, cfg) {
     super(ctx);
@@ -1638,7 +1656,7 @@ class GateCourse extends Mission {
     this.gates = cfg.gates.map((g, i) => {
       const prev = cfg.gates[(i - 1 + n) % n];
       const next = cfg.gates[(i + 1) % n];
-      const dir = new THREE.Vector3(next.x - prev.x, 0, next.z - prev.z).normalize();
+      const dir = (g.dir ? new THREE.Vector3(g.dir[0], 0, g.dir[1]) : new THREE.Vector3(next.x - prev.x, 0, next.z - prev.z)).normalize();
       const gate = { ...g, index: i, center: new THREE.Vector3(g.x, g.y, g.z), dir };
       gate.mat = gateCloth(cfg.color);
       if (g.hoop) this.buildHoop(gate);
@@ -1846,6 +1864,11 @@ class GateCourse extends Mission {
     }));
   }
 }
+export class HallCourse extends GateCourse {
+  constructor(ctx) {
+    super(ctx, HALL_COURSE);
+  }
+}
 export class GateCourseMeadow extends GateCourse {
   constructor(ctx) {
     super(ctx, COURSES.meadow);
@@ -1919,4 +1942,4 @@ const HERE = [
   FollowCar,
 ];
 // the F1 circuit has only the drills that do not need their own ground
-export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : OHIO ? [FreeFlight, SpotLanding, NoseIn] : HERE;
+export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : OHIO ? [FreeFlight, HallCourse, SpotLanding, NoseIn] : HERE;

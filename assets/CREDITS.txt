@@ -59,10 +59,11 @@ assets/neighborhood.json (Ohio Neighborhood)
   art/neighborhood_lidar.py, art/neighborhood_records.py, art/neighborhood.py
   and art/neighborhood_roofs.py. Paint colours, windows, doors, porch posts
   and poles are made up, and so is everything beyond the edge of the map.
-  Some public buildings and shops (js/landmarks.js, js/civic.js, js/avenue.js,
-  js/parade.js) are modelled by hand: measured in the laser scan, their fronts
+  Some buildings and shops (js/landmarks.js, js/civic.js, js/avenue.js,
+  js/parade.js, js/bungalow.js) are modelled by hand: measured in the laser scan, their fronts
   drawn freely after photographs, or made up where none was found; no
-  photograph is included and their signs are invented
+  photograph is included and their signs are invented. The practice
+  hall inside the school (js/hall.js) is made up
 
 DJI RC Motion 3 protocol and tilt maths (js/motion3.js), test data
   rc-motion-3-gamepad, https://github.com/MiloGrabie/rc-motion-3-gamepad

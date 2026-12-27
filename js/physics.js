@@ -1,6 +1,6 @@
 import { defaults, gpsStep, windAt, curve, clamp } from './handling.js';
 import * as THREE from '../vendor/three.module.js';
-import { groundAt } from './place.js';
+import { standAt } from './place.js';
 import { MODES, craft } from './craft.js';
 import { stepTrick } from './tricks.js';
 
@@ -43,7 +43,7 @@ export class Drone {
     return craft.radius;
   }
   ground(x, z) {
-    return groundAt(x, z);
+    return standAt(x, z);
   }
   // height of the body when it stands on the ground right here
   get rest() {

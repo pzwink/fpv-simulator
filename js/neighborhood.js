@@ -6,7 +6,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
 import { known as painted, landmarks, pavement, replaced, taken } from './landmarks.js';
-import { BOUNDS, FIELD, groundAt, hood } from './place.js';
+import { BOUNDS, FIELD, groundAt, hood, standAt } from './place.js';
 import { shared, surface } from './surfaces.js';
 import { Grass, Nature, chance } from './foliage.js';
 import { Scatter } from './kit.js';
@@ -158,7 +158,16 @@ export class NeighborhoodWorld extends CampusWorld {
     this._updateScenery = addSky(s);
   }
 
+  ground(x, z) {
+    return standAt(x, z);
+  }
+
   // ---------- solid things ----------
+  // a round bar between two points
+  solidBar(a, b, thick) {
+    const m = thick + 0.05;
+    this._file({ bar: [a, b], thick }, Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[2], b[2]) - m, Math.max(a[2], b[2]) + m);
+  }
   _touch(p, r, bulky = false) {
     for (const q of this.cells.get(Math.floor(p.x / HASH) * 4096 + Math.floor(p.z / HASH)) ?? []) {
       if (q.wing) {
@@ -172,6 +181,12 @@ export class NeighborhoodWorld extends CampusWorld {
         if (d * d + over * over < r * r) return 'Hit a roof';
       } else if (q.ball) {
         if (!bulky && (p.x - q.x) ** 2 + ((p.y - q.y) / q.tall) ** 2 + (p.z - q.z) ** 2 < (q.ball + r) ** 2) return 'Hit a tree';
+      } else if (q.bar) {
+        const [a, b] = q.bar;
+        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const e = [p.x - a[0], p.y - a[1], p.z - a[2]];
+        const t = Math.max(0, Math.min(1, (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+        if (Math.hypot(e[0] - t * d[0], e[1] - t * d[1], e[2] - t * d[2]) < r + q.thick) return 'Hit an obstacle';
       } else if (q.wire) {
         if (bulky) continue;
         const [a, b] = q.wire;
@@ -353,7 +368,7 @@ export class NeighborhoodWorld extends CampusWorld {
     run(vs, (v) => [u1, v], true);
     run(vs, (v) => [u0, v], false);
   }
-  _roof(w, base, color) {
+  _roof(w, base, color, edge = WHITE) {
     const { shell } = this;
     const { kind, a, b, lo, hi, off } = w;
     const small = Math.min(a, b) < 2.2;
@@ -366,8 +381,8 @@ export class NeighborhoodWorld extends CampusWorld {
     const board = (p, q, h = 0.2) => {
       // a white board along the edge, seen from both sides
       const [d, e] = [[p[0], p[1] - h, p[2]], [q[0], q[1] - h, q[2]]];
-      shell.quad(this.trim, d, e, q, p, WHITE);
-      shell.quad(this.trim, e, d, p, q, WHITE);
+      shell.quad(this.trim, d, e, q, p, edge);
+      shell.quad(this.trim, e, d, p, q, edge);
     };
     if (kind === FLAT) {
       const big = a * b > 60;

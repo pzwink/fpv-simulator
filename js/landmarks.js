@@ -8,6 +8,8 @@ import { groundAt } from './place.js';
 import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, FLAT, NAVY, RED, STONE, Site, TAR, WHITE, into, pictures } from './sites.js';
 import { AVENUE, AVENUE_PAVED, COLOURS, avenue } from './avenue.js';
 import { PARADE, PARADE_OPEN, PARADE_PAVED, parade } from './parade.js';
+import { BUNGALOW, bungalow } from './bungalow.js';
+import { hall } from './hall.js';
 import { CIVIC, CIVIC_OPEN, CIVIC_PAVED, civic } from './civic.js';
 
 const SCHOOL = [-10.2, 141.9, 0.0548];
@@ -21,6 +23,7 @@ const CLEAR = [
   ...CIVIC,
   ...AVENUE,
   ...PARADE,
+  ...BUNGALOW,
 ];
 const within = (list, x, z) => list.some(([site, u0, u1, v0, v1]) => ((p) => p[0] > u0 && p[0] < u1 && p[1] > v0 && p[1] < v1)(into(site, x, z)));
 export const replaced = (x, z) => within(CLEAR, x, z);
@@ -40,7 +43,10 @@ function school(town) {
   const gable = (kind, u0, u1, v0, v1, lo, hi) => g.mass(kind, u0, u1, v0, v1, lo, hi, brick, RED, slate);
   const flat = (u0, u1, v0, v1, h, rim = 0.35, mat = brick, color = RED) => g.flat(u0, u1, v0, v1, h, h, rim, mat, color, WHITE);
   // inner parts
-  flat(-14, 14, 6, 41, 9.05);
+  // the old middle is one big hall now, open to the front doors
+  g.box(stone, -14, 14, 8.75, 9.05, 6.5, 41, TAR, true);
+  g.box(brick, -14, 14, -1.4, 9.4, 40.6, 41, RED);
+  hall(town, g);
   flat(-9.5, 9.5, 43, 78, 8.6);
   flat(-25.9, -9.5, 57.5, 84.2, 9.1);
   flat(9.5, 15.5, 60, 74, 2.8);
@@ -52,7 +58,13 @@ function school(town) {
   flat(-42.8, -26, 37, 69.5, 3.9);
   flat(-33.2, -26, 69.5, 84.4, 4.5);
   // roofs with a ridge
-  gable(ALONG, -10.8, 10.8, -7, 6.8, 10.9, 15.2);
+  {
+    // above the lobby only: below, hall.js has the wall with the open doors
+    const w = g.wing(ALONG, -10.8, 10.8, -7, 6.8, 10.9, 15.2);
+    town._walls(w, g.base, g.base + 5.2, [-w.a, w.a, -w.b, w.b], brick, RED, null);
+    town._roof(w, g.base, slate);
+    town._solidWing(w, [-w.a, w.a, -w.b, w.b], g.base, g.base + 4.6);
+  }
   gable(ALONG, -27.2, -10.7, -6.4, 6, 9.2, 13.3);
   gable(ALONG, 10.7, 27.2, -6.4, 6, 9.2, 13.3);
   gable(ACROSS, -26.3, -13.9, 0, 38.2, 9.0, 13.2);
@@ -94,8 +106,9 @@ function school(town) {
     w.box(stone, 0, w.l, -1, 0.8, 0, 0.09, STONE);
   };
   // stone front of a door: two pairs of columns, a beam and steps
-  const portico = (w, m, wide, y = 0.9, high = 3.1, deep = 1.5) => {
-    w.box(stone, m - wide / 2 - 0.4, m + wide / 2 + 0.4, -1, y, 0, deep + 0.5, STONE, true);
+  const portico = (w, m, wide, y = 0.9, high = 3.1, deep = 1.5, open = false) => {
+    w.box(stone, m - wide / 2 - 0.4, m + wide / 2 + 0.4, -1, y, 0, deep + 0.5, STONE);
+    w.box(stone, m - wide / 2 - 0.4, m + wide / 2 + 0.4, -1, y - 0.12, 0, deep + 0.5, STONE, true); // the drone may stand on it
     for (let i = 0; i < 4; i++) w.box(stone, m - wide / 2 + 0.2, m + wide / 2 - 0.2, -1, y - 0.22 * (i + 1), deep + 0.5 + i * 0.34, deep + 0.84 + i * 0.34, STONE);
     for (const e of [-1, 1]) for (const o of [0.3, 0.95]) {
       const [u, v] = w.at(m + e * (wide / 2 - o), deep - 0.1);
@@ -106,7 +119,7 @@ function school(town) {
     }
     w.box(stone, m - wide / 2, m + wide / 2, y + high, y + high + 0.55, 0, deep + 0.2, STONE, true);
     w.box(stone, m - wide / 2 - 0.15, m + wide / 2 + 0.15, y + high + 0.55, y + high + 0.72, 0, deep + 0.35, STONE);
-    w.pic('entry', m, y, 2.3, 2.75, 0.06);
+    if (!open) w.pic('entry', m, y, 2.3, 2.75, 0.06);
     for (const e of [-1, 1]) {
       // lantern and hand rail
       w.box(metal, m + e * (wide / 2 + 0.55) - 0.14, m + e * (wide / 2 + 0.55) + 0.14, y + 1.9, y + 2.45, 0.05, 0.35, BLACK);
@@ -151,7 +164,7 @@ function school(town) {
         balcony(mid, m, 5.5, 2.4);
       } else mid.window('sash', m, 5.6, 1.8, 3.4);
     }
-    portico(mid, mid.l / 2, old ? 4.4 : 6.4, old ? 0.95 : 0.3, 3.1, old ? 1.5 : 4);
+    portico(mid, mid.l / 2, old ? 4.4 : 6.4, old ? 0.95 : 0.3, 3.1, old ? 1.5 : 4, old);
     for (const [a, b] of [[from, left], [right, to]]) {
       const w = g.wall([a, side], [b, side]);
       dress(w, 9.1);
@@ -485,11 +498,13 @@ export function landmarks(town) {
   civic(town);
   avenue(town);
   parade(town);
+  bungalow(town);
 }
 // what the scan took for a tree may have been a porch or a wall
 export const taken = (town, x, z) => {
   const [u, v] = into(SCHOOL, x, z);
   if (Math.abs(u) < 6 && ((v > -12 && v < 0) || (v > 160 && v < 178))) return true;
+  if (Math.abs(u) < 14 && v > -12 && v < 41) return true; // nothing grows in the hall
   if (within([...CIVIC_OPEN, ...PARADE_OPEN], x, z)) return true;
   return replaced(x, z) && !!town._touch({ x, y: groundAt(x, z) + 1.5, z }, 0.1);
 };
