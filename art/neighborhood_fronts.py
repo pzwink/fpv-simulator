@@ -36,6 +36,14 @@ def porch(b, front):
         x, z = q[1] - w[1], q[2] - w[2]; u, v = x * c + z * s, -x * s + z * c
         return u * n[0] + v * n[1], q[4 if face % 2 else 3], q[3 if face % 2 else 4], u if face % 2 else v
     _, deep, wide, _ = lie(w)
+    # a low roof in front of everything else, in front of a part that was built on: that is the porch
+    first = max((q for q in b[5] if lie(q)[2] >= 10), key=lambda q: lie(q)[0] + lie(q)[1], default=w)
+    ahead, thick, half, _ = lie(first)
+    if first is not w and front[7] != CLOSED and first[6] < 52 and 7 <= thick <= 25 and ahead + thick - deep >= 42 and 6 not in front[10] and (len(first) < 10 or not first[9]):
+        for q in b[5]: del q[9:]
+        first[8:] = [first[8] if len(first) > 8 else -1, 1]
+        found.append(b)
+        return False
     for q in b[5]:
         ahead, thick, _, _ = lie(q)
         if len(q) > 9: return False
@@ -73,6 +81,7 @@ def porch(b, front):
     eave = min(25, w[5] - 2)
     b[5].append([6 + (face + 2) % 4, round(x), round(z), round(a), round(d), eave, max(eave + 3, min(32, w[5] + 1)), 0, -1, 0 if front[7] == CLOSED else 1])
     return True
+found = []
 agree = turned = other = porches = 0
 for b in B: del b[12:]
 fronts = json.load(open(notes))
@@ -94,4 +103,4 @@ for i, (front, roof) in fronts.items():
 for i, (front, _) in fronts.items():
     if B[int(i)][0] == 'house' and front[7] in (FULL, PART, CLOSED) and front[10]: porches += porch(B[int(i)], front)
 json.dump(data, open(f, 'w'), separators=(',', ':'))
-print('fronts', sum(len(b) > 12 for b in B), 'roof agrees', agree, 'turned to the other street', turned, 'left as it was', other, 'porches added', porches)
+print('fronts', sum(len(b) > 12 for b in B), 'roof agrees', agree, 'turned to the other street', turned, 'left as it was', other, 'porches added', porches, 'recognised', len(found))

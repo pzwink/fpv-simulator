@@ -511,7 +511,7 @@ export class NeighborhoodWorld extends CampusWorld {
       const [low, lowTone, highKind = 0, highTone, trimTone, shutterTone, doorTone, porchKind, postKind, railKind, ground, upper] = notes ?? [];
       const high1 = highKind % 10;
       const edging = notes && trimTone >= 0 ? dyed(trimTone) : WHITE;
-      if (notes) for (const w of wings) if (w.open !== undefined) w.open = porchKind === CLOSED ? 0 : porchKind === FULL || porchKind === HALF ? 1 : w.open;
+      if (notes) for (const w of wings) if (w.open !== undefined) w.open = !porchKind || porchKind === CLOSED ? 0 : porchKind === FULL || porchKind === HALF ? 1 : w.open;
       const luck = (k) => chance(kin, k); // attached houses match
       const pick = (from, k) => from[Math.floor(luck(k) * from.length)];
       const v = 0.88 + 0.24 * luck(3);
