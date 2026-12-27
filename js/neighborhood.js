@@ -5,6 +5,7 @@
 // windows, doors and porch posts are modelled freely, in the manner of the 1920s.
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
+import { landmarks, pavement, replaced, taken } from './landmarks.js';
 import { BOUNDS, FIELD, groundAt, hood } from './place.js';
 import { shared, surface } from './surfaces.js';
 import { Grass, Nature, chance } from './foliage.js';
@@ -144,6 +145,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this._materials();
     this._ground();
     this._houses();
+    landmarks(this);
     this._stadium();
     this._pools();
     this._railway();
@@ -253,6 +255,7 @@ export class NeighborhoodWorld extends CampusWorld {
     for (const v of hood.courts) fill(v, '#f0f');
     for (const v of hood.pools) stroke([...v, v[0], v[1]], 3, '#000');
     for (const v of hood.lots) fill(v, '#f00');
+    for (const v of pavement()) fill(v, '#000');
     for (const wanted of ['walk', 'drive', 'lane', 'road'])
       for (const [kind, w, v] of hood.roads) {
         if ((kind === 'main' ? 'road' : kind) !== wanted) continue;
@@ -438,6 +441,7 @@ export class NeighborhoodWorld extends CampusWorld {
     const bricks = [[1.15, 1.0, 0.95], [0.95, 0.85, 0.85], [1.35, 1.35, 1.25], [0.8, 0.68, 0.66]];
     const roofs = [[0.075, 0.074, 0.076], [0.1, 0.097, 0.094], [0.055, 0.056, 0.06], [0.105, 0.083, 0.066], [0.085, 0.066, 0.055], [0.13, 0.125, 0.115]];
     for (const [i, [type, yaw4, face, base10, foot10, list, tone, wall, stacks, kin]] of hood.buildings.entries()) {
+      if (replaced(list[0][1] / 10, list[0][2] / 10)) continue; // built by hand
       const yaw = yaw4 / 1e4;
       const base = base10 / 10;
       const foot = foot10 / 10 - 0.5;
@@ -903,6 +907,7 @@ export class NeighborhoodWorld extends CampusWorld {
       const z = z10 / 10;
       const h = h10 / 10;
       const r = r10 / 10;
+      if (taken(this, x, z)) return;
       const y = groundAt(x, z);
       const pick = chance(i, 4);
       if (kind === 1) {

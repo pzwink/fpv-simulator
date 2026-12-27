@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { pavement, replaced } from '../js/landmarks.js';
 import { roofAt, wing } from '../js/neighborhood.js';
 const map = JSON.parse(await readFile(new URL('../assets/neighborhood.json', import.meta.url), 'utf8'));
 
@@ -30,6 +31,14 @@ test('a hipped roof can be cut flat on top', () => {
 test('porches are marked open or closed in', () => {
   const marks = map.buildings.flatMap((b) => b[5].map((w) => w[9]).filter((v) => v !== undefined));
   assert.ok(marks.length > 500 && marks.every((v) => v === 0 || v === 1));
+});
+
+test('the school and the shops built by hand replace what the scan had drawn', () => {
+  const gone = map.buildings.filter((b) => replaced(b[5][0][1] / 10, b[5][0][2] / 10));
+  assert.equal(gone.length, 20);
+  assert.ok(gone.filter((b) => b[0] === 'big').length >= 10);
+  assert.ok(!replaced(0, 0));
+  assert.ok(pavement().every((v) => v.length === 8 && v.every(Number.isFinite)));
 });
 
 test('the launch pad is level and nothing stands on it', () => {

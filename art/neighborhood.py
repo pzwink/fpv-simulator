@@ -360,7 +360,7 @@ print('cars', len(cars), flush=True)
 # ---------- overhead lines: thin things five to fourteen metres up, in long straight rows ----------
 def spread(M, n):
     """sum over a square of 2n + 1 cells"""
-    S = np.pad(M.astype('f4'), ((n + 1, n), (n + 1, n))).cumsum(0).cumsum(1); k = 2 * n + 1
+    S = np.pad(M.astype('f8'), ((n + 1, n), (n + 1, n))).cumsum(0).cumsum(1); k = 2 * n + 1  # single precision leaves lumps of a metre and more
     return S[k:, k:] - S[:-k, k:] - S[k:, :-k] + S[:-k, :-k]
 over = (top > 5) & (top < 14) & (ridge == 0)
 thin = over & (spread(top > 3, 3) < 24)
