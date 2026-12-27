@@ -100,7 +100,22 @@ for i, (front, roof) in fronts.items():
     d, k = min((street(w[1] / 10, w[2] / 10, *n[q]), q) for q in ((b[2] + 1) % 4, (b[2] + 3) % 4))
     if d < 36 and shows(k): b[2] = k; turned += 1
     else: other += 1
+# a low second building on a lot is the garage
+sheds = 0
 for i, (front, _) in fronts.items():
-    if B[int(i)][0] == 'house' and front[7] in (FULL, PART, CLOSED) and front[10]: porches += porch(B[int(i)], front)
+    b = B[int(i)]; w = b[5][0]
+    if b[0] == 'house' and not front[10] and not front[11] and w[5] <= 36 and w[6] <= 62 and w[3] * w[4] * 4 < 10000 and b[11] < 2: b[0] = 'garage'; sheds += 1
+# a barn roof that the fit took for a plain one: lower eaves, a steep and a flat part
+barns = 0
+for i, (front, roof) in fronts.items():
+    b = B[int(i)]; w = b[5][0]
+    if b[0] != 'house' or roof not in ('a', 'A') or any(q[0] in (BARN, BARN2) for q in b[5]): continue
+    for q in b[5]:
+        if q[0] not in (ALONG, ACROSS) or q[3] * q[4] < .5 * w[3] * w[4] or abs(q[7]) > 30 or q[6] - q[5] < 14: continue
+        if ((q[0] == ALONG) == (b[2] % 2 == 0)) != (roof == 'a'): continue
+        tall = (q[6] - q[5]) / .86
+        q[0] = BARN if q[0] == ALONG else BARN2; q[5] = max(24, round(q[5] - .2 * tall)); q[7] = 0; barns += 1
+for i, (front, _) in fronts.items():
+    if (B[int(i)][0] == 'house' or B[int(i)][0] == 'big' and B[int(i)][5][0][0] and B[int(i)][5][0][3] * B[int(i)][5][0][4] < 8000) and front[7] in (FULL, PART, CLOSED) and front[10]: porches += porch(B[int(i)], front)
 json.dump(data, open(f, 'w'), separators=(',', ':'))
-print('fronts', sum(len(b) > 12 for b in B), 'roof agrees', agree, 'turned to the other street', turned, 'left as it was', other, 'porches added', porches, 'recognised', len(found))
+print('fronts', sum(len(b) > 12 for b in B), 'roof agrees', agree, 'turned to the other street', turned, 'left as it was', other, 'porches added', porches, 'recognised', len(found), 'barn roofs', barns, 'garages', sheds)
