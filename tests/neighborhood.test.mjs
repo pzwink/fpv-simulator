@@ -19,6 +19,19 @@ test('a roof stays between eaves and ridge and peaks where its ridge lies', () =
   assert.ok(Math.abs(roofAt(wing([1, 0, 0, 60, 40, 50, 80, 30], 0), 0, 1.2) - 8) < 1e-9);
 });
 
+test('a hipped roof can be cut flat on top', () => {
+  const w = wing([3, 0, 0, 60, 40, 50, 80, 50], 0);
+  assert.equal(roofAt(w, 4, 2), 8);
+  assert.equal(roofAt(w, 3.9, 0), 8);
+  assert.ok(Math.abs(roofAt(w, 0, 3) - 6.5) < 1e-9);
+  assert.equal(roofAt(w, 6, 0), 5);
+});
+
+test('porches are marked open or closed in', () => {
+  const marks = map.buildings.flatMap((b) => b[5].map((w) => w[9]).filter((v) => v !== undefined));
+  assert.ok(marks.length > 500 && marks.every((v) => v === 0 || v === 1));
+});
+
 test('the launch pad is level and nothing stands on it', () => {
   const n = (map.side - 1) / 2;
   const at = (x, z) => map.high[(Math.round((z - map.mid[1]) / map.cell) + n) * map.side + Math.round((x - map.mid[0]) / map.cell) + n];

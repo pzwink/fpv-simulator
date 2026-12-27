@@ -46,8 +46,8 @@ assets/neighborhood.json (Ohio Neighborhood)
   Streets, drives, building outlines, car parks, pools and railway:
   (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0
   https://www.openstreetmap.org/copyright
-  Relief, building heights, roof shapes, dormers, chimneys, trees, parked
-  cars, overhead lines, football stands: U.S. Geological Survey, 3D Elevation
+  Relief, building heights, roof shapes, dormers, chimneys, porches,
+  trees, parked cars, overhead lines, football stands: U.S. Geological Survey, 3D Elevation
   Program, laser scan of 2021-22
   https://www.usgs.gov/3d-elevation-program (public domain)
   Some newer outlines and the wall material of about half the houses: public
@@ -56,7 +56,7 @@ assets/neighborhood.json (Ohio Neighborhood)
   Statewide Imagery Program; no picture is included
   This derived file is available under the ODbL as well; it is made by
   art/neighborhood_lidar.py, art/neighborhood_records.py, art/neighborhood.py
-  and art/neighborhood_roofs.py. Paint colours, windows, doors, porch details
+  and art/neighborhood_roofs.py. Paint colours, windows, doors, porch posts
   and poles are made up, and so is everything beyond the edge of the map.
 
 DJI RC Motion 3 protocol and tilt maths (js/motion3.js), test data

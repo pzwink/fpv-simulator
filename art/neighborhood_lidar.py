@@ -64,5 +64,5 @@ np.maximum.at(top, k[m], up[m])
 m &= up > 1
 hits = lambda q: np.bincount(k[q], minlength=W * D).reshape(D, W).astype('u2')
 p[:, 1] = up  # from here on: height above the ground
-np.savez(out, ground=ground.astype('f4'), top=top.reshape(D, W), all=hits(m), many=hits(m & (nr > 1)), low=hits(up < .5), p=p[m & (rn == nr)], one=(nr == 1)[m & (rn == nr)], box=(X0, X1, Z0, Z1, C), at=(LA, LO))
+np.savez(out, ground=ground.astype('f4'), top=top.reshape(D, W), all=hits(m), many=hits(m & (nr > 1)), low=hits(up < .5), under=hits((up > .12) & (up < 1.7)), p=p[m & (rn == nr)], one=(nr == 1)[m & (rn == nr)], box=(X0, X1, Z0, Z1, C), at=(LA, LO))
 print(len(p), 'points,', round(len(p) / W / D / C / C, 1), 'per square metre; ground', ground.min(), 'to', ground.max())

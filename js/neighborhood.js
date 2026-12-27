@@ -1,8 +1,8 @@
 // A leafy residential neighbourhood in Ohio at full size, on its real ground.
 // Streets, drives and house outlines come from OpenStreetMap; roof shapes,
-// chimneys, trees, parked cars and overhead lines from public laser scans; wall
+// chimneys, porches, trees, parked cars and overhead lines from public laser scans; wall
 // materials and roof colours from public records (art/neighborhood.py). Paint,
-// windows, doors and porches are modelled freely, in the manner of the 1920s.
+// windows, doors and porch posts are modelled freely, in the manner of the 1920s.
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
 import { BOUNDS, FIELD, groundAt, hood } from './place.js';
@@ -18,8 +18,8 @@ const WHITE = [0.66, 0.655, 0.63];
 
 // ---------- one wing of a house: a rectangle with a roof ----------
 // u runs along the house, v across; heights are metres above its own ground.
-export function wing([kind, x, z, a, b, lo, hi, off, tone = -1], yaw) {
-  return { kind, x: x / 10, z: z / 10, a: a / 10, b: b / 10, lo: lo / 10, hi: hi / 10, off: off / 100, tone, c: Math.cos(yaw), s: Math.sin(yaw) };
+export function wing([kind, x, z, a, b, lo, hi, off, tone = -1, open], yaw) {
+  return { kind, x: x / 10, z: z / 10, a: a / 10, b: b / 10, lo: lo / 10, hi: hi / 10, off: off / 100, tone, open, c: Math.cos(yaw), s: Math.sin(yaw) };
 }
 const barn = (t) => (t < 0.32 ? (t / 0.32) * 0.62 : 0.62 + ((t - 0.32) / 0.68) * 0.38);
 export function roofAt(w, u, v) {
@@ -29,7 +29,7 @@ export function roofAt(w, u, v) {
   let t;
   if (kind === ALONG) t = 1 - Math.abs(v / b - off) / wide;
   else if (kind === ACROSS) t = 1 - Math.abs(u / a - off) / wide;
-  else if (kind === HIP) t = Math.min(1, Math.min(a - Math.abs(u), b - Math.abs(v)) / Math.min(a, b));
+  else if (kind === HIP) t = Math.min(1, Math.min(a - Math.abs(u), b - Math.abs(v)) / (Math.min(a, b) * (1 - off))); // off: cut flat on top
   else if (kind === BARN) t = barn(1 - Math.abs(v) / b);
   else if (kind === BARN2) t = barn(1 - Math.abs(u) / a);
   else t = (1 + [u / a, v / b, -u / a, -v / b][kind - SHED]) / 2;
@@ -375,23 +375,18 @@ export class NeighborhoodWorld extends CampusWorld {
       return;
     }
     if (kind === HIP) {
-      const k = (hi - lo) / Math.min(a, b);
-      const r = Math.min(a, b);
-      const y = lo - k * o;
+      const r = Math.min(a, b) * (1 - off);
+      const y = lo - ((hi - lo) / r) * o;
       const c = [P(-a - o, -b - o, y), P(a + o, -b - o, y), P(a + o, b + o, y), P(-a - o, b + o, y)];
-      const [e, f] = a > b ? [P(-a + r, 0, hi), P(a - r, 0, hi)] : [P(0, -b + r, hi), P(0, b - r, hi)];
-      const tri = (p, q, t) => ((q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]) > 0 ? shell.tri(this.shingle, p, q, t, color) : shell.tri(this.shingle, q, p, t, color));
-      if (a > b) {
-        up(this.shingle, c[0], c[1], f, e, color);
-        up(this.shingle, c[3], c[2], f, e, color);
-        tri(c[0], c[3], e);
-        tri(c[1], c[2], f);
-      } else {
-        up(this.shingle, c[0], c[3], f, e, color);
-        up(this.shingle, c[1], c[2], f, e, color);
-        tri(c[0], c[1], e);
-        tri(c[3], c[2], f);
+      // a ridge, a point or a flat top
+      const t = [P(r - a, r - b, hi), P(a - r, r - b, hi), P(a - r, b - r, hi), P(r - a, b - r, hi)];
+      const tri = (p, q, e) => ((q[2] - p[2]) * (e[0] - p[0]) - (q[0] - p[0]) * (e[2] - p[2]) > 0 ? shell.tri(this.shingle, p, q, e, color) : shell.tri(this.shingle, q, p, e, color));
+      for (let i = 0; i < 4; i++) {
+        const [k, wide] = [(i + 1) % 4, i % 2 ? b - r : a - r];
+        if (wide > 0.02) up(this.shingle, c[i], c[k], t[k], t[i], color);
+        else tri(c[i], c[k], t[i]);
       }
+      if (off > 0) up(this.shingle, ...t, color);
       c.forEach((p, i) => board(p, c[(i + 1) % 4]));
       return;
     }
@@ -462,53 +457,73 @@ export class NeighborhoodWorld extends CampusWorld {
       const span = face % 2 ? main.a : main.b; // half the width of the front
       const deep = face % 2 ? main.b : main.a; // from the middle to the front
       const frontAt = (m, d) => (face % 2 ? [m, n[1] * d] : [n[0] * d, m]);
-      const covers = (u, z, y, not) => {
-        const [x, q] = world(main, u, z);
-        return wings.some((w) => {
-          if (w === not) return false;
-          const [a, b] = local(w, x, q);
-          return Math.abs(a) < w.a + 0.45 && Math.abs(b) < w.b + 0.45 && y < roofAt(w, Math.max(-w.a, Math.min(w.a, a)), Math.max(-w.b, Math.min(w.b, b))) + 0.2;
+      const lie = (w) => {
+        // how far a wing lies towards the street, half its depth and half its width
+        const [cu, cv] = local(main, w.x, w.z);
+        return { ahead: cu * n[0] + cv * n[1], thick: face % 2 ? w.b : w.a, width: face % 2 ? w.a : w.b, along: face % 2 ? cu : cv };
+      };
+      // depth of a porch under the roof of this wing
+      const openDepth = (w) => {
+        if (type !== 'house') return 0;
+        const { ahead, thick } = lie(w);
+        // the scan saw the floor under this roof, or did not
+        if (w.open !== undefined) return !w.open ? 0 : w === main ? 2.2 : Math.min(ahead + thick - deep, thick * 2);
+        if (main.open) return 0;
+        if (w !== main) return ahead + thick > deep + 1 && ahead - thick > deep - 3 && w.hi < 5.2 && ahead + thick - deep < 4.2 ? ahead + thick - deep : 0;
+        // the big roof sweeps down over the porch
+        return roofAt(w, n[0] * w.a, n[1] * w.b) < 3.7 && w.hi > 4.6 && thick > 4 && [ALONG, ACROSS].includes(w.kind) && (w.kind === ALONG) === (face % 2 === 1) ? 2.2 : 0;
+      };
+      const porches = wings.filter((w) => openDepth(w) > 0);
+      const porch = porches.length > 0;
+      // the door: behind the porch, else in a closed front room, else in the
+      // middle; in whichever wall stands furthest out there
+      const lead = porches.at(-1) ?? wings.find((w) => w !== main && w.open === 0) ?? main;
+      const doorAt = lead === main ? 0 : lie(lead).along; // along the front
+      const reach = (w) => lie(w).ahead + lie(w).thick - openDepth(w);
+      const entry = wings.reduce((best, w) => (w !== main && w.open !== 1 && w.lo > 1.9 && Math.abs(doorAt - lie(w).along) < lie(w).width - 0.6 && reach(w) > reach(best) + 0.02 ? w : best), main);
+      const doorDeep = reach(entry);
+      // is this spot on a wall of wing w hidden by another wing? Of two walls
+      // in line the outer one shows, of two in one plane the first
+      const hidden = (w, side, u, q, y, floor) => {
+        const [x, z] = world(w, u, q);
+        const out = [[1, 0], [0, 1], [-1, 0], [0, -1]][side];
+        return wings.some((o) => {
+          if (o === w) return false;
+          const [a, b] = local(o, x, z);
+          const [on, across, half, wide] = side % 2 ? [b * out[1], a, o.b, o.a] : [a * out[0], b, o.a, o.b];
+          const open = side === face ? openDepth(o) : 0;
+          if (Math.abs(across) > wide + 0.1 || on < -half - 0.1) return false;
+          if (y > roofAt(o, Math.max(-o.a, Math.min(o.a, a)), Math.max(-o.b, Math.min(o.b, b))) + 0.1) return false;
+          if (open && floor === 0 && on > half - open - 0.3) return false; // under a porch roof
+          const ahead = half - (floor === 0 ? open : 0) - on;
+          return ahead > 0.02 || (ahead > -0.02 && wings.indexOf(o) < wings.indexOf(w));
         });
       };
-      let porch = false;
-      let doorAt = 0; // along the front: behind the middle of the porch
-      for (const w of wings.slice(1)) {
-        const [cu, cv] = local(main, w.x, w.z);
-        if (cu * n[0] + cv * n[1] + (face % 2 ? w.b : w.a) > deep + 1 && w.hi < 5.2) doorAt = face % 2 ? cu : cv;
-      }
       for (const w of wings) {
         this._roof(w, base, w.tone < 0 ? top : seen(w.tone));
-        const [cu, cv] = local(main, w.x, w.z);
-        const ahead = cu * n[0] + cv * n[1]; // how far this wing lies towards the street
-        const thick = face % 2 ? w.b : w.a;
-        const width = face % 2 ? w.a : w.b;
+        const { thick, width } = lie(w);
         const room = [-w.a, w.a, -w.b, w.b];
-        let openFront = 0; // depth of a porch under this roof
-        if (type === 'house') {
-          if (w !== main && ahead + thick > deep + 1 && ahead - thick > deep - 3 && w.hi < 5.2 && ahead + thick - deep < 4.2) openFront = ahead + thick - deep;
-          // the big roof sweeps down over the porch
-          const eave = roofAt(w, n[0] * w.a, n[1] * w.b);
-          if (w === main && eave < 3.7 && w.hi > 4.6 && thick > 4 && [ALONG, ACROSS].includes(w.kind) && (w.kind === ALONG) === (face % 2 === 1)) openFront = 2.2;
-        }
+        const openFront = openDepth(w);
         if (openFront) {
-          porch = true;
           const k = face === 0 ? 1 : face === 2 ? 0 : face === 1 ? 3 : 2;
           room[k] -= Math.sign(room[k]) * openFront;
           const edge = thick - 0.25;
-          const eave = roofAt(w, n[0] * edge * (face % 2 ? 0 : 1), n[1] * edge * (face % 2 ? 1 : 0));
+          const eaveAt = (m) => roofAt(w, ...(face % 2 ? [m, n[1] * edge] : [n[0] * edge, m]));
+          const eave = Math.min(eaveAt(0), eaveAt(-width + 0.25), eaveAt(width - 0.25));
           const spot = (m, d) => world(w, ...(face % 2 ? [m, n[1] * d] : [n[0] * d, m]));
           const [fx, fz] = spot(0, thick - openFront / 2);
           const size = face % 2 ? [width * 2, openFront] : [openFront, width * 2];
-          this._block(this.stone, fx, foot, fz, size[0], base + 0.45 - foot, size[1], [0.4, 0.385, 0.36], -yaw);
-          const posts = Math.max(2, Math.round(width / 1.5) + 1);
+          const sole = Math.min(foot, ...[-width, 0, width].map((m) => groundAt(...spot(m, thick)) - 0.3)); // down to the lawn
+          this._block(this.stone, fx, sole, fz, size[0], base + 0.45 - sole, size[1], [0.4, 0.385, 0.36], -yaw);
+          const posts = Math.max(2, Math.round(width / 2.2) * 2); // an even number: the way in is in the middle
           const stout = luck(8) < 0.5; // brick piers, or slim white columns
           for (let j = 0; j < posts; j++) {
             const m = -width + 0.25 + ((width * 2 - 0.5) * j) / (posts - 1);
             const [x, z] = spot(m, edge);
-            const h = eave - 0.45;
+            const h = eaveAt(m) - 0.45;
             if (stout) this.shell.box(this.brick, x, base + 0.95, z, 0.5, 1, 0.5, pick(bricks, 4), -yaw);
             this.shell.box(this.trim, x, base + 0.45 + h / 2, z, stout ? 0.26 : 0.17, h, stout ? 0.26 : 0.17, WHITE, -yaw);
-            this.solidRound(x, z, stout ? 0.25 : 0.12, base, base + eave);
+            this.solidRound(x, z, stout ? 0.25 : 0.12, base, base + h + 0.45);
             // railing between the posts, open in the middle
             if (j && Math.abs(m - (width * 2 - 0.5) / (posts - 1) / 2) > 0.9) {
               const l = (width * 2 - 0.5) / (posts - 1);
@@ -536,11 +551,7 @@ export class NeighborhoodWorld extends CampusWorld {
           const front = side === face;
           if (l < 1.8 || (openFront && w !== main && openFront > thick * 2 - 0.6)) continue;
           const at = (m) => (side % 2 ? [m, (side === 1 ? 1 : -1) * plane] : [(side === 0 ? 1 : -1) * plane, m]);
-          const clear = (m, y) => {
-            const [u, q] = at(m);
-            const [x, z] = world(w, u, q);
-            return !covers(...local(main, x, z), y, w);
-          };
+          const clear = (m, y, floor = 1) => !hidden(w, side, ...at(m), y, floor);
           if (garage) {
             if (front && w === main && type === 'garage') {
               const doors = l > 5.4 ? 2 : 1;
@@ -550,7 +561,7 @@ export class NeighborhoodWorld extends CampusWorld {
           }
           const bays = Math.max(1, Math.round(l / (type === 'big' ? 3.4 : front ? 2.7 : 3.1)));
           const step = l / bays;
-          const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - from) / step)));
+          const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - lie(w).along - from) / step)));
           let seen = 0;
           const lift = garage ? 0.75 : Math.max(0.1, Math.min(0.75, w.lo - 2.2)); // ground floor above the lawn
           for (let f = 0; f < 30; f++) {
@@ -560,8 +571,8 @@ export class NeighborhoodWorld extends CampusWorld {
               const m = from + (j + 0.5) * step;
               if (y + 1.6 > Math.min(roofAt(w, ...at(m - 0.5)), roofAt(w, ...at(m + 0.5))) - 0.05) continue;
               any = true;
-              const door = front && w === main && f === 0 && j === middle;
-              if (!clear(m, y) && !(door && porch) && !(front && porch && f === 0 && w === main)) continue;
+              const door = front && w === entry && f === 0 && j === middle;
+              if (!clear(m, y, f) && !door) continue;
               if (door) {
                 this._picture(w, base, side, plane, m, Math.min(0.45, lift), 1.15, Math.min(2.2, w.lo - 0.1 - Math.min(0.45, lift)), 'door', luck(10) < 0.5 ? 0 : 1);
                 continue;
@@ -586,10 +597,11 @@ export class NeighborhoodWorld extends CampusWorld {
       if (type !== 'house') continue;
       // steps to the door
       {
-        const bays = Math.max(1, Math.round((span * 2) / 2.7));
-        const step = (span * 2) / bays;
-        const m = (Math.max(0, Math.min(bays - 1, Math.floor((doorAt + span) / step))) + 0.5) * step - span;
-        const [x, z] = world(main, ...frontAt(m, deep + 0.6));
+        const { along, width } = lie(entry);
+        const bays = Math.max(1, Math.round((width * 2) / 2.7));
+        const step = (width * 2) / bays;
+        const m = along + (Math.max(0, Math.min(bays - 1, Math.floor((doorAt - along + width) / step))) + 0.5) * step - width;
+        const [x, z] = world(main, ...frontAt(m, doorDeep + 0.6));
         const g = Math.min(base, groundAt(x, z));
         if (!porch) this._block(this.stone, x, g - 0.3, z, face % 2 ? 1.9 : 1.2, base + 0.42 - g + 0.3, face % 2 ? 1.2 : 1.9, [0.42, 0.4, 0.37], -yaw);
       }
@@ -597,7 +609,7 @@ export class NeighborhoodWorld extends CampusWorld {
       for (let k = 0; k < 2 + Math.floor(luck(13) * 4); k++) {
         const m = (chance(i, k, 14) * 2 - 1) * span;
         if (Math.abs(m - doorAt) < 1.4) continue;
-        const [x, z] = world(main, ...frontAt(m, deep + (porch ? 3 : 0.9)));
+        const [x, z] = world(main, ...frontAt(m, porch ? deep + 3 : doorDeep + 0.9));
         if (!wings.some((w) => ((p) => Math.abs(p[0]) < w.a + 0.3 && Math.abs(p[1]) < w.b + 0.3)(local(w, x, z)))) this.nature.shrub(x, z, 0.8 + 0.5 * chance(i, k, 15), chance(i, k, 16));
       }
       // brick chimneys, where the scan found them
