@@ -154,7 +154,7 @@
 #captures {max-height:160px;overflow:auto}
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0f1418; color: #e8eef2; font: 500 17px/1.4 system-ui, sans-serif; }
 </style>
-<link rel="stylesheet" href="flight.css?v=20261227-n1">
+<link rel="stylesheet" href="flight.css?v=20261227-mn1">
 </head>
 <body>
   <!-- Safari notice: shown only in Safari (no Web Serial, so the RC-N3 cannot connect) -->
@@ -205,6 +205,7 @@
 <div id="task" class="hud"></div>
 <div id="rcbadge" class="hud mono"></div>
 <div id="center" class="hud"></div>
+<div id="easyMenu" class="hud" hidden></div>
 <div id="crosshair" class="hud opt">+</div>
 <div id="groundInfo" class="hud opt" hidden></div>
 <div class="hud opt" id="orientation" hidden><b>Left: one red stripe</b> · <span style="color:#ff9742"><span class="tailname">Orange tail</span></span> · <b>Right: two green stripes</b></div>
@@ -377,10 +378,21 @@
         <button id="rcDisconnect">Disconnect</button>
         <button id="rcCenter">Centre sticks</button>
       </div>
+      <div class="row"><button id="motionConnect" style="width:100%">Connect RC Motion 3</button></div>
+      <div class="slider"><label>Motion 3 sensitivity</label><input type="range" id="motionSens" min="0.2" max="1" step="0.05"><span class="val mono" id="motionSensV"></span></div>
+      <label class="check"><input type="checkbox" id="easyAcro"> Easy ACRO (flips and drifts with the Motion 3)</label>
       <div id="rcmsg"></div>
       <div id="rcraw" class="mono"></div>
       <details class="help"><summary>How to connect</summary>
         <div class="note">For the RC-N1, RC-N2 or RC-N3: connect the remote’s bottom USB-C port to the computer and switch it on, without linking it to a drone. Pick the DJI port in the list (“C5” on Mac, “USB Serial Device” on Windows). If nothing responds, disconnect and pick the other one. Unless you have saved a full calibration, the centre is calibrated automatically, so let go of the sticks.</div>
+        <div class="note"><b>RC Motion 3 (experimental):</b> connect it by USB, switch it on and press “Connect RC Motion 3”. Then hold it upright and press its lock button. “Centre sticks” does this again. On Windows it needs the WinUSB driver.</div>
+      </details>
+      <details class="help"><summary>Flying with the RC Motion 3</summary>
+        <div class="note">The buttons follow DJI’s manual. <b>Lock button</b> (right of the joystick): press twice to start the motors, then hold to take off. In the air, press to brake and hover, hold to land. Four quick presses stop the motors at once, and the drone falls.<br>
+        <b>Trigger:</b> squeeze lightly and tilt left or right to turn on the spot; squeeze further to fly where you point; push it forward to fly backwards; let go to hover. <b>Joystick:</b> up, down and sideways. After landing with it, hold it down until the motors stop.<br>
+        <b>Mode button</b> (below the joystick): Normal / Sport, or hold to return home; press again to cancel. <b>Photo button:</b> press to take a photo or record, hold to switch between photo and video. <b>Dial:</b> tilts the camera before take-off and while landing; hold to centre the controller the way you are holding it.<br>
+        <b>Easy ACRO</b> (tick the box above or press 6; Normal mode, above 1.5 m): turn the dial to choose Slide, 180° Drift or Flip, then push the joystick once. Flip: up is a front flip, down a back flip, left and right are rolls. Drift: left or right swings the nose round while you keep sliding.<br>
+        In A/M, which DJI does not offer with this controller, the trigger is thrust, tilt is pitch and roll, and the joystick turns. The feel is an approximation, not DJI’s own tuning.</div>
       </details>
     </div>
     <div class="group">
@@ -425,8 +437,8 @@
 </div>
 <script>
   // Use one revision across the local module graph, including nested imports.
-  const revision = '20261227-n1';
-  const modules = 'airframe airframe-fpv bench campus capture craft controls display driver duo link foliage gateguide handling history input kit lab landscape main merge minimap missions neighborhood observer physics pipeline quality racetrack circuit place rc remote-buttons remote-panel scenery sim-return surfaces trail venues world'.split(' ');
+  const revision = '20261227-mn1';
+  const modules = 'airframe airframe-fpv bench campus capture craft controls display driver duo link foliage gateguide handling history input kit lab landscape main merge minimap missions motion3 neighborhood observer physics pipeline quality racetrack circuit place rc remote-buttons remote-panel scenery sim-return surfaces trail tricks venues world'.split(' ');
   const map = document.createElement('script');
   map.type = 'importmap';
   map.textContent = JSON.stringify({ imports: Object.fromEntries(modules.map(name => {

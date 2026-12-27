@@ -2,6 +2,7 @@ import { defaults, gpsStep, windAt, curve, clamp } from './handling.js';
 import * as THREE from '../vendor/three.module.js';
 import { groundAt } from './place.js';
 import { MODES, craft } from './craft.js';
+import { stepTrick } from './tricks.js';
 
 const G = 9.81;
 const DEG = Math.PI / 180;
@@ -50,6 +51,7 @@ export class Drone {
   }
 
   reset(pos, yaw) {
+    this.trick = null; // running Easy ACRO move
     this.motion = { time: 0, spin: 0, ax: 0, az: 0, windY: 0, thrust: G, hold: false, x: 0, z: 0 };
     this.wind = { x: 0, y: 0, z: 0 };
     this.pos = pos.clone();
@@ -74,6 +76,7 @@ export class Drone {
   // Full physical state, for rewinding and replays
   snapshot() {
     return {
+      trick: this.trick && { ...this.trick },
       motion: { ...this.motion },
       throttleOut: this.throttleOut,
       landing: this.landing,
@@ -96,6 +99,7 @@ export class Drone {
   }
 
   restore(s) {
+    this.trick = s.trick ? { ...s.trick } : null;
     this.motion = { ...s.motion };
     this.throttleOut = s.throttleOut;
     this.mode = s.mode;
@@ -122,6 +126,7 @@ export class Drone {
     if (!MODES[m] || m === this.mode) return;
     const wasAcro = MODES[this.mode].acro;
     this.mode = m;
+    this.trick = null;
     this.landing = false;
     Object.assign(this.motion, { spin: 0, ax: 0, az: 0, hold: false });
     if (wasAcro && !MODES[m].acro) {
@@ -282,6 +287,7 @@ export class Drone {
 
   crash(reason) {
     this.landing = false;
+    this.trick = null;
     this.crashSpeed = this.vel.length();
     this.crashVy = this.vel.y;
     this.crashPos = this.pos.clone();
@@ -293,7 +299,8 @@ export class Drone {
   }
 
   _stepGps(dt, s) {
-    gpsStep(this, dt, s, MODES[this.mode]);
+    if (this.trick) stepTrick(this, dt, MODES[this.mode]);
+    else gpsStep(this, dt, s, MODES[this.mode]);
   }
 
   _stepAcro(dt, s) {
