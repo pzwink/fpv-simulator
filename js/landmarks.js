@@ -9,6 +9,7 @@ import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, FLAT, NAVY, RED, STONE, Site, 
 import { AVENUE, AVENUE_PAVED, COLOURS, avenue } from './avenue.js';
 import { PARADE, PARADE_OPEN, PARADE_PAVED, parade } from './parade.js';
 import { BUNGALOW, bungalow } from './bungalow.js';
+import { BLUE_HOUSE, blueHouse } from './bluehouse.js';
 import { hall } from './hall.js';
 import { CIVIC, CIVIC_OPEN, CIVIC_PAVED, civic } from './civic.js';
 
@@ -24,6 +25,7 @@ const CLEAR = [
   ...AVENUE,
   ...PARADE,
   ...BUNGALOW,
+  ...BLUE_HOUSE,
 ];
 const within = (list, x, z) => list.some(([site, u0, u1, v0, v1]) => ((p) => p[0] > u0 && p[0] < u1 && p[1] > v0 && p[1] < v1)(into(site, x, z)));
 export const replaced = (x, z) => within(CLEAR, x, z);
@@ -499,6 +501,7 @@ export function landmarks(town) {
   avenue(town);
   parade(town);
   bungalow(town);
+  blueHouse(town);
 }
 // what the scan took for a tree may have been a porch or a wall
 export const taken = (town, x, z) => {

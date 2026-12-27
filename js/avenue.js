@@ -921,4 +921,5 @@ export const COLOURS = [
   [227.9, -34.7, 3, 'stucco', [0.5, 0.505, 0.51], null], // new flats behind the shops, pale cladding
   [230.1, -103.3, 3, 'stucco', [0.5, 0.505, 0.51], null],
   [-793, 358, 6, 'brick', BUFF.map((q) => q * 0.8), [0.12, 0.16, 0.13]],
+  [203.5, 390.4, 2, 'siding', [0.142, 0.182, 0.225], [0.068, 0.073, 0.08]], // garage of the blue house
 ];
