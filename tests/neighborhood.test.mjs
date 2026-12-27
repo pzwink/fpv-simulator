@@ -84,3 +84,10 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
   const known = 'note mid side cell high roads lots pools courts rails buildings cars wires trees walk drive lane road main house garage shed big'.split(' ');
   assert.deepEqual([...words].filter((w) => !known.includes(w)), []);
 });
+
+test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
+  const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
+  const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
+  for (const name of ['neighborhood', 'landmarks', 'bluehouse', 'whitehouse'])
+    for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
+});
