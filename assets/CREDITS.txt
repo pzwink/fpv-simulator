@@ -56,9 +56,12 @@ assets/neighborhood.json (Ohio Neighborhood)
   Roof colours: averages from the State of Ohio's public aerial imagery, Ohio
   Statewide Imagery Program; no picture is included
   This derived file is available under the ODbL as well; it is made by
-  art/neighborhood_lidar.py, art/neighborhood_records.py, art/neighborhood.py
-  and art/neighborhood_roofs.py. Paint colours, windows, doors, porch posts
-  and poles are made up, and so is everything beyond the edge of the map.
+  art/neighborhood_lidar.py, art/neighborhood_records.py, art/neighborhood.py,
+  art/neighborhood_roofs.py and art/neighborhood_fronts.py. Paint, windows,
+  doors and porches of most fronts: noted down by eye from the county's
+  public photographs of 2021-22; no photograph is included. The sides and
+  backs, houses hidden by trees, the poles and everything beyond the edge of
+  the map are made up.
   Some buildings and shops (js/landmarks.js, js/civic.js, js/avenue.js,
   js/parade.js, js/bungalow.js) are modelled by hand: measured in the laser scan, their fronts
   drawn freely after photographs, or made up where none was found; no

@@ -65,7 +65,15 @@ test('the football field is clear and level', () => {
 
 test('every building is complete', () => {
   for (const b of map.buildings) {
-    assert.equal(b.length, 12); // the last two: how old, for how many families
+    assert.ok(b.length === 12 || b.length === 13); // 11, 12: how old, for how many families; 13: its front
+    if (b[12]) {
+      // kinds of wall, porch and posts, colours, and two rows of openings
+      const [low, c1, high, c2, trim, shutters, door, porch, posts, rail, ground, upper] = b[12];
+      assert.equal(b[12].length, 12);
+      assert.ok(low >= 1 && low <= 4 && high % 10 >= 1 && high % 10 <= 4 && porch >= 0 && porch <= 4 && posts >= 0 && posts <= 6 && rail >= 0 && rail <= 2);
+      for (const c of [c1, c2, trim, shutters, door]) assert.ok(Number.isInteger(c) && c >= -1 && c <= 0xffffff);
+      for (const row of [ground, upper]) assert.ok(row.length <= 10 && row.every((q) => Number.isInteger(q) && q >= 0 && q <= 7));
+    }
     assert.ok(b[5].length > 0 && b[6] >= -1 && b[9] >= 0);
     for (const w of b[5]) assert.ok(w.every(Number.isFinite) && w[3] > 0 && w[4] > 0 && w[6] >= w[5]);
   }
