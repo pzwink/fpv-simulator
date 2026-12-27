@@ -266,6 +266,7 @@ progress {
   font-size: 13px; font-weight: 700; color: var(--dim); white-space: nowrap;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
 }
+#panel #placeSeg { display: grid; grid-template-columns: 1fr 1fr; }
 #panel .seg.wide button small { font-size: 10.5px; font-weight: 400; }
 #panel .seg.wide button:hover { color: var(--fg); background: rgba(255, 255, 255, 0.05); }
 #panel .seg.wide button.on { background: #19a35a; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }

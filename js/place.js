@@ -12,20 +12,29 @@ export const PLACES = [
   { id: 'field', name: 'Training field', sub: 'Valley' },
   { id: 'f1', name: 'F1 circuit', sub: 'Interlagos 1:1' },
   { id: 'ntu', name: 'NTU campus', sub: 'Real map 1:1' },
+  { id: 'ohio', name: 'Ohio Neighborhood', sub: 'Real map 1:1' },
 ];
 export const PLACE = PLACES.find((p) => p.id === read())?.id ?? 'field';
 export const F1 = PLACE === 'f1';
 export const NTU = PLACE === 'ntu';
-export const WIDE = F1 || NTU; // more than a kilometre across
+export const OHIO = PLACE === 'ohio';
+export const WIDE = F1 || NTU || OHIO; // more than a kilometre across
 // circle the pilot has to stay in, and the square covered by the baked map
-export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : { x: 0, z: 0, r: 250 };
-export const FIELD = F1 ? 1240 : NTU ? 1560 : 520;
+export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : OHIO ? { x: 305, z: 182, r: 440 } : { x: 0, z: 0, r: 250 };
+export const FIELD = F1 ? 1240 : NTU ? 1560 : OHIO ? 1040 : 520;
 // which way the drone looks on the pad (0 = north, + = left): on the campus
-// west, down Royal Palm Boulevard
-export const START_YAW = NTU ? Math.PI / 2 : 0;
+// west, down Royal Palm Boulevard; in the neighbourhood towards its middle
+export const START_YAW = NTU ? Math.PI / 2 : OHIO ? -2 : 0;
 
 // the campus map (art/campus.py)
 export const campus = {};
+// the neighbourhood map (art/neighborhood.py), with its ground heights
+export const hood = {};
+export function adoptHood(data) {
+  Object.assign(hood, data);
+  land.mid = data.mid;
+  land.fine = { side: data.side, cell: data.cell, h: Float32Array.from(data.high, (q) => q / 100) };
+}
 
 // Real terrain (art/circuit.py), Int16: a coarse and a fine grid of heights in
 // metres above the launch pad, plus the centre line of the circuit.
@@ -59,4 +68,9 @@ function sample({ side, cell, h }, x, z) {
   return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + side] * (1 - a) + h[k + side + 1] * a) * b;
 }
 // height of the ground at a place
-export const groundAt = F1 ? (x, z) => (land.fine ? (sample(land.fine, x, z) ?? sample(land.far, x, z) ?? 0) : 0) : () => 0;
+const onto = (v, mid) => Math.max(mid - FIELD / 2 + 0.01, Math.min(mid + FIELD / 2 - 0.01, v)); // the edge heights go on outside
+export const groundAt = F1
+  ? (x, z) => (land.fine ? (sample(land.fine, x, z) ?? sample(land.far, x, z) ?? 0) : 0)
+  : OHIO
+    ? (x, z) => (land.fine ? sample(land.fine, onto(x, BOUNDS.x), onto(z, BOUNDS.z)) : 0)
+    : () => 0;

@@ -8,7 +8,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Drone, MODES } from './physics.js';
 import { craft } from './craft.js';
 import { TRAINING } from './world.js';
-import { F1, NTU } from './place.js';
+import { F1, NTU, OHIO } from './place.js';
 import { avenueVenue, canyonVenue, eightVenue, meadowVenue, yardVenue } from './venues.js';
 
 // Training missions. Each one gets a ctx from main.js:
@@ -1919,4 +1919,4 @@ const HERE = [
   FollowCar,
 ];
 // the F1 circuit has only the drills that do not need their own ground
-export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : HERE;
+export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : OHIO ? [FreeFlight, SpotLanding, NoseIn] : HERE;

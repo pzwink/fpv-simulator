@@ -1,7 +1,7 @@
 // North-up minimap centred on the drone, like the map corner in DJI Fly.
 // The static layer (lake, road, buildings, trees...) is drawn once.
 
-import { BOUNDS, F1, FIELD, NTU, WIDE } from './place.js';
+import { BOUNDS, F1, FIELD, NTU, OHIO, WIDE } from './place.js';
 
 const WORLD = WIDE ? FIELD : 420; // metres covered by the static layer
 const PPM = F1 ? 1.5 : NTU ? 1.3 : 2; // pixels per metre in the static layer
@@ -11,7 +11,7 @@ export class Minimap {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
     this.world = world;
-    this.viewMetres = F1 ? 320 : NTU ? 260 : 150; // width shown
+    this.viewMetres = F1 ? 320 : NTU ? 260 : OHIO ? 200 : 150; // width shown
     this.base = document.createElement('canvas');
     this.base.width = this.base.height = WORLD * PPM;
     this._drawBase();

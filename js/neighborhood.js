@@ -1,0 +1,825 @@
+// A leafy residential neighbourhood in Ohio at full size, on its real ground.
+// Streets, drives and house outlines come from OpenStreetMap; roof shapes,
+// trees, parked cars and overhead lines from public laser scans
+// (art/neighborhood.py). Walls, colours, windows and porches are modelled
+// freely, in the manner of houses of the 1910s to 1930s.
+import * as THREE from '../vendor/three.module.js';
+import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
+import { BOUNDS, FIELD, groundAt, hood } from './place.js';
+import { shared, surface } from './surfaces.js';
+import { Grass, Nature, chance } from './foliage.js';
+import { Scatter } from './kit.js';
+import { addSky, HAZE } from './landscape.js';
+import { watery } from './scenery.js';
+
+const HASH = 24; // as in campus.js
+const [FLAT, ALONG, ACROSS, HIP, BARN, BARN2, SHED] = [0, 1, 2, 3, 4, 5, 6];
+const WHITE = [0.66, 0.655, 0.63];
+
+// ---------- one wing of a house: a rectangle with a roof ----------
+// u runs along the house, v across; heights are metres above its own ground.
+export function wing([kind, x, z, a, b, lo, hi, off], yaw) {
+  return { kind, x: x / 10, z: z / 10, a: a / 10, b: b / 10, lo: lo / 10, hi: hi / 10, off: off / 100, c: Math.cos(yaw), s: Math.sin(yaw) };
+}
+const barn = (t) => (t < 0.32 ? (t / 0.32) * 0.62 : 0.62 + ((t - 0.32) / 0.68) * 0.38);
+export function roofAt(w, u, v) {
+  const { kind, a, b, lo, hi, off } = w;
+  if (kind === FLAT) return hi;
+  const wide = 1 + Math.abs(off);
+  let t;
+  if (kind === ALONG) t = 1 - Math.abs(v / b - off) / wide;
+  else if (kind === ACROSS) t = 1 - Math.abs(u / a - off) / wide;
+  else if (kind === HIP) t = Math.min(1, Math.min(a - Math.abs(u), b - Math.abs(v)) / Math.min(a, b));
+  else if (kind === BARN) t = barn(1 - Math.abs(v) / b);
+  else if (kind === BARN2) t = barn(1 - Math.abs(u) / a);
+  else t = (1 + [u / a, v / b, -u / a, -v / b][kind - SHED]) / 2;
+  return lo + (hi - lo) * t;
+}
+const local = (w, x, z) => [(x - w.x) * w.c + (z - w.z) * w.s, -(x - w.x) * w.s + (z - w.z) * w.c];
+const world = (w, u, v) => [w.x + u * w.c - v * w.s, w.z + u * w.s + v * w.c];
+
+// ---------- windows and doors, eight to a picture ----------
+function openings() {
+  return canvas(1024, 512, (g) => {
+    g.fillStyle = '#e9e7e0';
+    g.fillRect(0, 0, 1024, 512);
+    const pane = (x, y, w, h, seed) => {
+      const r = g.createLinearGradient(x, y, x + w * 0.4, y + h);
+      const k = 30 + 26 * chance(seed, 1);
+      r.addColorStop(0, `rgb(${k + 44},${k + 58},${k + 70})`);
+      r.addColorStop(0.55, `rgb(${k + 8},${k + 14},${k + 20})`);
+      r.addColorStop(1, `rgb(${k},${k + 5},${k + 8})`);
+      g.fillStyle = r;
+      g.fillRect(x, y, w, h);
+    };
+    // four double-hung windows: plain, over-and-under bars, blind, curtains
+    for (let i = 0; i < 4; i++) {
+      const x = i * 256;
+      g.fillStyle = '#c9c6bd';
+      g.fillRect(x + 14, 14, 228, 228);
+      pane(x + 26, 24, 204, 98, i + 3);
+      pane(x + 26, 134, 204, 98, i + 9);
+      if (i === 2) {
+        g.fillStyle = '#cfc9b8';
+        g.fillRect(x + 26, 24, 204, 74);
+        g.fillStyle = 'rgba(0,0,0,.10)';
+        for (let y = 24; y < 98; y += 8) g.fillRect(x + 26, y, 204, 2);
+      }
+      if (i === 3) {
+        g.fillStyle = 'rgba(214,206,190,.72)';
+        for (const o of [26, 178]) g.fillRect(x + o, 24, 52, 208);
+      }
+      g.fillStyle = '#e4e1d8';
+      g.fillRect(x + 20, 120, 216, 14);
+      if (i === 1) for (const o of [92, 158]) g.fillRect(x + o, 24, 6, 98);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      g.fillRect(x + 26, 24, 204, 7);
+      g.fillRect(x + 6, 246, 244, 5);
+    }
+    // two front doors
+    ['#5b2320', '#27394a'].forEach((color, i) => {
+      const x = i * 256;
+      g.fillStyle = color;
+      g.fillRect(x + 28, 270, 200, 242);
+      g.fillStyle = 'rgba(0,0,0,.28)';
+      for (const [u, v, w, h] of [[52, 402, 64, 90], [140, 402, 64, 90]]) g.fillRect(x + u, v, w, h);
+      pane(x + 52, 290, 152, 88, i + 20);
+      g.fillStyle = color;
+      for (const u of [100, 150]) g.fillRect(x + u, 290, 6, 88);
+      g.fillStyle = '#c9a24e';
+      g.fillRect(x + 208, 396, 9, 16);
+    });
+    // two garage doors
+    for (let i = 0; i < 2; i++) {
+      const x = 512 + i * 256;
+      g.fillStyle = i ? '#cfc8b8' : '#dedcd5';
+      g.fillRect(x + 10, 266, 236, 246);
+      for (let r = 0; r < 4; r++)
+        for (let k = 0; k < 4; k++) {
+          const [u, v] = [x + 18 + k * 57, 274 + r * 60];
+          if (i && r === 0) pane(u, v + 4, 48, 42, k);
+          else {
+            g.fillStyle = 'rgba(0,0,0,.16)';
+            g.fillRect(u, v, 48, 48);
+            g.fillStyle = i ? '#d8d1c1' : '#e8e6df';
+            g.fillRect(u + 4, v + 4, 44, 44);
+          }
+        }
+    }
+  });
+}
+const CELLS = { window: [0, 0.5], door: [0, 0], garage: [0.5, 0] }; // left, bottom
+
+export class NeighborhoodWorld extends CampusWorld {
+  _build() {
+    const s = this.scene;
+    this.race = NO_RACE;
+    this.nature = new Nature();
+    this._light(0.00098);
+    this.hemi.color.set('#b2c8e8');
+    this.hemi.groundColor.set('#67703f');
+    this.cells = new Map();
+    this.shell = new Shell();
+    this.grass = new Grass(s);
+    this._pad();
+    this._materials();
+    this._ground();
+    this._houses();
+    this._pools();
+    this._railway();
+    this._lines();
+    this._trees();
+    this._cars();
+    this._outskirts();
+    this.shell.build(s);
+    this._buildHoverTarget();
+    this._updateScenery = addSky(s);
+  }
+
+  // ---------- solid things ----------
+  _touch(p, r, bulky = false) {
+    for (const q of this.cells.get(Math.floor(p.x / HASH) * 4096 + Math.floor(p.z / HASH)) ?? []) {
+      if (q.wing) {
+        const [u, v] = local(q.wing, p.x, p.z);
+        const cu = Math.max(-q.wing.a, Math.min(q.wing.a, u));
+        const cv = Math.max(-q.wing.b, Math.min(q.wing.b, v));
+        const d = Math.hypot(u - cu, v - cv);
+        if (d >= r || p.y < q.y0 - r) continue;
+        const over = (p.y - q.base - roofAt(q.wing, cu, cv)) * 0.86; // roofs lean
+        if (over <= 0) return over > -0.8 ? 'Hit a roof' : 'Hit a building';
+        if (d * d + over * over < r * r) return 'Hit a roof';
+      } else if (q.ball) {
+        if (!bulky && (p.x - q.x) ** 2 + ((p.y - q.y) / q.tall) ** 2 + (p.z - q.z) ** 2 < (q.ball + r) ** 2) return 'Hit a tree';
+      } else if (q.wire) {
+        if (bulky) continue;
+        const [a, b] = q.wire;
+        const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
+        const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[2]) * dz) / (dx * dx + dz * dz)));
+        if (Math.hypot(p.x - a[0] - t * dx, p.y - a[1] - t * (b[1] - a[1]), p.z - a[2] - t * dz) < r + 0.03) return 'Hit a power line';
+      } else {
+        const v = Math.max(0, q.y0 - p.y, p.y - q.y1);
+        if (v >= r) continue;
+        if (q.p) {
+          const d = within(p.x, p.z, q.p) ? 0 : q.p.reduce((m, b, i) => Math.min(m, toLine(p.x, p.z, q.p.at(i - 1), b)), 1e9);
+          if (d * d + v * v < r * r) return 'Hit an obstacle';
+        } else if (!bulky && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (q.r + r) ** 2) return 'Hit an obstacle';
+      }
+    }
+    return false;
+  }
+  blocked(x, z, margin = 0) {
+    if (Math.hypot(x, z) < 10 + margin) return true;
+    return !!this._touch({ x, y: groundAt(x, z) + 1, z }, 2 + margin);
+  }
+  // a turned box that may be hit
+  _block(mat, x, y0, z, w, h, d, color, yaw = 0, hard = true) {
+    this.shell.box(mat, x, y0 + h / 2, z, w, h, d, color, yaw);
+    if (!hard) return;
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    const at = (i, k) => [x + (i * w * c) / 2 + (k * d * s) / 2, z - (i * w * s) / 2 + (k * d * c) / 2];
+    this.solidPoly([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [], y0, y0 + h);
+  }
+
+  _materials() {
+    this.siding = lambert('#ffffff', 'siding');
+    this.brick = lambert('#ffffff', 'brick');
+    this.stucco = lambert('#ffffff', 'plaster');
+    this.trim = lambert('#ffffff', 'plain');
+    this.stone = lambert('#ffffff', 'concrete');
+    this.wood = lambert('#ffffff', 'planks');
+    this.metal = lambert('#ffffff', 'metal');
+    this.shingle = lambert('#ffffff', 'slate', { side: THREE.DoubleSide });
+    this.open = lambert('#ffffff', 'plain', { map: openings(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    this.line = lambert('#ffffff', 'asphalt', { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.line.userData.flat = true;
+  }
+
+  // ---------- ground: real heights, and one map that says what lies where ----------
+  _ground() {
+    const { side, cell, mid, high } = hood;
+    const half = new Uint16Array(high.length);
+    high.forEach((q, i) => (half[i] = THREE.DataUtils.toHalfFloat(q / 100)));
+    const h = new THREE.DataTexture(half, side, side, THREE.RedFormat, THREE.HalfFloatType);
+    h.minFilter = h.magFilter = THREE.LinearFilter;
+    h.needsUpdate = true;
+    shared.uHigh.value = h;
+
+    const size = 3072;
+    const k = size / FIELD;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0f0';
+    g.fillRect(0, 0, size, size);
+    g.setTransform(k, 0, 0, k, size / 2 - BOUNDS.x * k, size / 2 - BOUNDS.z * k);
+    g.lineJoin = g.lineCap = 'round';
+    const stroke = (v, w, color) => {
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.beginPath();
+      for (const q of pairs(v)) g.lineTo(...q);
+      g.stroke();
+    };
+    const fill = (v, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (const q of pairs(v)) g.lineTo(...q);
+      g.fill();
+    };
+    // black = concrete, red = asphalt, green = lawn, blue = gravel, red + blue = court
+    for (const v of hood.rails) stroke(v, 4.6, '#00f');
+    for (const v of hood.courts) fill(v, '#f0f');
+    for (const v of hood.pools) stroke([...v, v[0], v[1]], 3, '#000');
+    for (const v of hood.lots) fill(v, '#f00');
+    for (const wanted of ['walk', 'drive', 'lane', 'road'])
+      for (const [kind, w, v] of hood.roads) {
+        if ((kind === 'main' ? 'road' : kind) !== wanted) continue;
+        if (wanted === 'road') stroke(v, w / 10 + 0.7, '#000'); // concrete kerb and gutter
+        else stroke(v, w / 10, wanted === 'walk' || (wanted === 'drive' && chance(v[0], v[1]) < 0.62) ? '#000' : '#f00');
+      }
+    for (const [kind, w, v] of hood.roads) if (kind === 'main' || kind === 'road') stroke(v, w / 10, '#f00');
+    g.fillStyle = '#f00';
+    g.beginPath();
+    g.arc(0, 0, 9, 0, 7); // the car park round the pad
+    g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.flipY = false;
+    t.anisotropy = 8;
+    shared.uPlan.value = t;
+
+    const turf = surface(new THREE.MeshLambertMaterial(), 'ground');
+    const make = (n, step, sink) => {
+      const pos = new Float32Array(n * n * 3);
+      const idx = [];
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          const x = mid[0] + (i - (n - 1) / 2) * step;
+          const z = mid[1] + (j - (n - 1) / 2) * step;
+          pos.set([x, groundAt(x, z) - sink, z], (j * n + i) * 3);
+          if (!i || !j) continue;
+          // the coarse ground stops just inside the edge of the fine one
+          if (sink && Math.max(Math.abs(x - step / 2 - mid[0]), Math.abs(z - step / 2 - mid[1])) < FIELD / 2 - step) continue;
+          const q = j * n + i;
+          idx.push(q - n - 1, q - 1, q - n, q - n, q - 1, q);
+        }
+      const o = new THREE.BufferGeometry();
+      o.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      o.setIndex(idx);
+      o.computeVertexNormals();
+      const m = new THREE.Mesh(o, turf);
+      m.receiveShadow = true;
+      m.userData.noBake = m.userData.whole = true;
+      this.scene.add(m);
+    };
+    make(side, cell, 0);
+    make(89, 52, 0.4);
+    // double yellow line down the main street
+    for (const [kind, , v] of hood.roads) {
+      if (kind !== 'main') continue;
+      const p = pairs(v);
+      for (let i = 1; i < p.length; i++) {
+        const [a, b] = [p[i - 1], p[i]];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const [dx, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+        const n = Math.ceil((l - 14) / 4);
+        for (let j = 0; j < n; j++)
+          for (const o of [-0.13, 0.13]) {
+            const at = (u, w) => {
+              const [x, z] = [a[0] + dx * u - dz * w, a[1] + dz * u + dx * w];
+              return [x, groundAt(x, z) + 0.035, z];
+            };
+            const [f, e] = [7 + ((l - 14) * j) / n, 7 + ((l - 14) * (j + 1)) / n];
+            this.shell.quad(this.line, at(f, o + 0.05), at(e, o + 0.05), at(e, o - 0.05), at(f, o - 0.05), [0.6, 0.41, 0.07]);
+          }
+      }
+    }
+  }
+
+  // ---------- houses ----------
+  // walls of a rectangle [u0, u1, v0, v1] up to the roof of wing w
+  _walls(w, base, foot, [u0, u1, v0, v1], mat, color, lower) {
+    const cuts = (lo, hi, own, off, half) => {
+      const t = [lo, hi];
+      if (own) for (const q of w.kind === ALONG || w.kind === ACROSS ? [off * half] : [0, -0.68 * half, 0.68 * half]) if (q > lo && q < hi) t.push(q);
+      return t.sort((p, q) => p - q);
+    };
+    const us = cuts(u0, u1, w.kind === ACROSS || w.kind === BARN2, w.off, w.a);
+    const vs = cuts(v0, v1, w.kind === ALONG || w.kind === BARN, w.off, w.b);
+    const run = (list, at, flip) => {
+      for (let i = 1; i < list.length; i++) {
+        const [p, q] = flip ? [list[i], list[i - 1]] : [list[i - 1], list[i]];
+        const [a, b] = [at(p), at(q)];
+        const [A, B] = [world(w, ...a), world(w, ...b)];
+        const face = (m, l0, l1, h0, h1, k) => this.shell.quad(m, [A[0], l0, A[1]], [B[0], l1, B[1]], [B[0], h1, B[1]], [A[0], h0, A[1]], k);
+        const [h0, h1] = [base + roofAt(w, ...a), base + roofAt(w, ...b)];
+        const mark = lower ? Math.min(h0, h1, base + lower.y) : foot;
+        if (lower) face(lower.mat, foot, foot, mark, mark, lower.color);
+        face(mat, mark, mark, h0, h1, color);
+      }
+    };
+    run(us, (u) => [u, v1], false);
+    run(us, (u) => [u, v0], true);
+    run(vs, (v) => [u1, v], true);
+    run(vs, (v) => [u0, v], false);
+  }
+  _roof(w, base, color) {
+    const { shell } = this;
+    const { kind, a, b, lo, hi, off } = w;
+    const small = Math.min(a, b) < 2.2;
+    const o = small ? 0.22 : 0.45; // the eaves stand out
+    const P = (u, v, y) => {
+      const [x, z] = world(w, u, v);
+      return [x, base + y + 0.05, z];
+    };
+    const up = (m, p, q, r, s, k) => ((q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]) > 0 ? shell.quad(m, p, q, r, s, k) : shell.quad(m, s, r, q, p, k));
+    const board = (p, q, h = 0.2) => {
+      // a white board along the edge, seen from both sides
+      const [d, e] = [[p[0], p[1] - h, p[2]], [q[0], q[1] - h, q[2]]];
+      shell.quad(this.trim, d, e, q, p, WHITE);
+      shell.quad(this.trim, e, d, p, q, WHITE);
+    };
+    if (kind === FLAT) {
+      const big = a * b > 60;
+      const e = big ? 0 : 0.2;
+      const c = [P(-a - e, -b - e, hi), P(a + e, -b - e, hi), P(a + e, b + e, hi), P(-a - e, b + e, hi)];
+      up(big ? this.stone : this.shingle, ...c, big ? [0.5, 0.5, 0.48] : color);
+      c.forEach((p, i) => board(p, c[(i + 1) % 4], big ? 0.45 : 0.22));
+      return;
+    }
+    if (kind === HIP) {
+      const k = (hi - lo) / Math.min(a, b);
+      const r = Math.min(a, b);
+      const y = lo - k * o;
+      const c = [P(-a - o, -b - o, y), P(a + o, -b - o, y), P(a + o, b + o, y), P(-a - o, b + o, y)];
+      const [e, f] = a > b ? [P(-a + r, 0, hi), P(a - r, 0, hi)] : [P(0, -b + r, hi), P(0, b - r, hi)];
+      const tri = (p, q, t) => ((q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]) > 0 ? shell.tri(this.shingle, p, q, t, color) : shell.tri(this.shingle, q, p, t, color));
+      if (a > b) {
+        up(this.shingle, c[0], c[1], f, e, color);
+        up(this.shingle, c[3], c[2], f, e, color);
+        tri(c[0], c[3], e);
+        tri(c[1], c[2], f);
+      } else {
+        up(this.shingle, c[0], c[3], f, e, color);
+        up(this.shingle, c[1], c[2], f, e, color);
+        tri(c[0], c[1], e);
+        tri(c[3], c[2], f);
+      }
+      c.forEach((p, i) => board(p, c[(i + 1) % 4]));
+      return;
+    }
+    if (kind >= SHED) {
+      const c = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => P(u * (1 + o / a), v * (1 + o / b), roofAt(w, u, v)));
+      up(this.shingle, ...c, color);
+      c.forEach((p, i) => board(p, c[(i + 1) % 4]));
+      return;
+    }
+    // gables and barn roofs: a profile across, drawn out along the ridge
+    const along = kind === ALONG || kind === BARN;
+    const [long, wide] = along ? [a, b] : [b, a];
+    const H = (t) => (along ? roofAt(w, 0, t * wide) : roofAt(w, t * wide, 0));
+    const ts = kind === ALONG || kind === ACROSS ? [-1, off, 1] : [-1, -0.68, 0, 0.68, 1];
+    const line = ts.map((t) => [t * wide, H(t)]);
+    for (const [i, j] of [[0, 1], [line.length - 1, line.length - 2]]) {
+      const k = (line[i][1] - line[j][1]) / (line[i][0] - line[j][0]);
+      const d = Math.sign(line[i][0]) * o;
+      line[i] = [line[i][0] + d, line[i][1] + k * d];
+    }
+    const Q = (e, [t, y]) => (along ? P(e, t, y) : P(t, e, y));
+    const end = long + (small ? 0.15 : 0.32);
+    for (let i = 1; i < line.length; i++) {
+      const [p, q, r, s] = [Q(-end, line[i - 1]), Q(end, line[i - 1]), Q(end, line[i]), Q(-end, line[i])];
+      up(this.shingle, p, q, r, s, color);
+      board(p, s);
+      board(q, r);
+      if (i === 1) board(p, q, 0.16);
+      if (i === line.length - 1) board(s, r, 0.16);
+    }
+  }
+  // a picture (window, door ...) on a wall: middle at m along the side, y above the ground
+  _picture(w, base, side, plane, m, y, wide, tall, what, pick, tint = [1, 1, 1]) {
+    // looking at the wall from outside, r points right
+    const n = [[1, 0], [0, 1], [-1, 0], [0, -1]][side];
+    const r = [n[1], -n[0]];
+    const at = (k, h) => {
+      const [u, v] = [n[0] * (plane + 0.035) + (side % 2 ? m : 0) + r[0] * k, n[1] * (plane + 0.035) + (side % 2 ? 0 : m) + r[1] * k];
+      const [x, z] = world(w, u, v);
+      return [x, base + h, z];
+    };
+    const [x0, y0] = CELLS[what];
+    const e = 0.004;
+    const [u0, u1] = [x0 + pick * 0.25 + e, x0 + (pick + 1) * 0.25 - e];
+    this.shell.quad(this.open, at(-wide / 2, y), at(wide / 2, y), at(wide / 2, y + tall), at(-wide / 2, y + tall), tint, [u0, y0 + e, u1, y0 + e, u1, y0 + 0.5 - e, u0, y0 + 0.5 - e]);
+  }
+  _houses() {
+    const paints = [[0.62, 0.61, 0.57], [0.62, 0.61, 0.57], [0.55, 0.5, 0.38], [0.3, 0.33, 0.35], [0.2, 0.27, 0.32], [0.3, 0.34, 0.25], [0.47, 0.42, 0.33], [0.55, 0.47, 0.26], [0.38, 0.37, 0.35], [0.25, 0.1, 0.075]];
+    const bricks = [[1.15, 1.0, 0.95], [0.95, 0.85, 0.85], [1.35, 1.35, 1.25], [0.8, 0.68, 0.66]];
+    const roofs = [[0.075, 0.074, 0.076], [0.1, 0.097, 0.094], [0.055, 0.056, 0.06], [0.105, 0.083, 0.066], [0.085, 0.066, 0.055], [0.13, 0.125, 0.115]];
+    for (const [i, [type, yaw4, face, base10, foot10, list]] of hood.buildings.entries()) {
+      const yaw = yaw4 / 1e4;
+      const base = base10 / 10;
+      const foot = foot10 / 10 - 0.5;
+      const wings = list.map((q) => wing(q, yaw));
+      const luck = (k) => chance(i, k);
+      const pick = (from, k) => from[Math.floor(luck(k) * from.length)];
+      const v = 0.88 + 0.24 * luck(3);
+      const look = type === 'big' ? 'brick' : type === 'house' ? (luck(1) < 0.36 ? 'brick' : luck(1) < 0.46 ? 'stucco' : luck(1) < 0.6 ? 'mixed' : 'siding') : luck(1) < 0.12 ? 'brick' : 'siding';
+      const paint = (look === 'stucco' ? [0.56, 0.51, 0.42] : pick(paints, 2)).map((q) => q * v);
+      const mat = look === 'brick' ? this.brick : look === 'stucco' ? this.stucco : this.siding;
+      const color = look === 'brick' ? pick(bricks, 4).map((q) => q * v) : paint;
+      const lower = look === 'mixed' ? { mat: this.brick, color: pick(bricks, 5), y: 3 } : null;
+      const top = pick(roofs, 6).map((q) => q * (0.85 + 0.3 * luck(7)));
+      const main = wings[0];
+      const n = [[1, 0], [0, 1], [-1, 0], [0, -1]][face];
+      const span = face % 2 ? main.a : main.b; // half the width of the front
+      const deep = face % 2 ? main.b : main.a; // from the middle to the front
+      const frontAt = (m, d) => (face % 2 ? [m, n[1] * d] : [n[0] * d, m]);
+      const covers = (u, z, y, not) => {
+        const [x, q] = world(main, u, z);
+        return wings.some((w) => {
+          if (w === not) return false;
+          const [a, b] = local(w, x, q);
+          return Math.abs(a) < w.a + 0.45 && Math.abs(b) < w.b + 0.45 && y < roofAt(w, Math.max(-w.a, Math.min(w.a, a)), Math.max(-w.b, Math.min(w.b, b))) + 0.2;
+        });
+      };
+      let porch = false;
+      let doorAt = 0; // along the front: behind the middle of the porch
+      for (const w of wings.slice(1)) {
+        const [cu, cv] = local(main, w.x, w.z);
+        if (cu * n[0] + cv * n[1] + (face % 2 ? w.b : w.a) > deep + 1 && w.hi < 5.2) doorAt = face % 2 ? cu : cv;
+      }
+      for (const w of wings) {
+        this._roof(w, base, top);
+        const [cu, cv] = local(main, w.x, w.z);
+        const ahead = cu * n[0] + cv * n[1]; // how far this wing lies towards the street
+        const thick = face % 2 ? w.b : w.a;
+        const width = face % 2 ? w.a : w.b;
+        const room = [-w.a, w.a, -w.b, w.b];
+        let openFront = 0; // depth of a porch under this roof
+        if (type === 'house') {
+          if (w !== main && ahead + thick > deep + 1 && ahead - thick > deep - 3 && w.hi < 5.2 && ahead + thick - deep < 4.2) openFront = ahead + thick - deep;
+          // the big roof sweeps down over the porch
+          const eave = roofAt(w, n[0] * w.a, n[1] * w.b);
+          if (w === main && eave < 3.7 && w.hi > 4.6 && thick > 4 && [ALONG, ACROSS].includes(w.kind) && (w.kind === ALONG) === (face % 2 === 1)) openFront = 2.2;
+        }
+        if (openFront) {
+          porch = true;
+          const k = face === 0 ? 1 : face === 2 ? 0 : face === 1 ? 3 : 2;
+          room[k] -= Math.sign(room[k]) * openFront;
+          const edge = thick - 0.25;
+          const eave = roofAt(w, n[0] * edge * (face % 2 ? 0 : 1), n[1] * edge * (face % 2 ? 1 : 0));
+          const spot = (m, d) => world(w, ...(face % 2 ? [m, n[1] * d] : [n[0] * d, m]));
+          const [fx, fz] = spot(0, thick - openFront / 2);
+          const size = face % 2 ? [width * 2, openFront] : [openFront, width * 2];
+          this._block(this.stone, fx, foot, fz, size[0], base + 0.45 - foot, size[1], [0.4, 0.385, 0.36], -yaw);
+          const posts = Math.max(2, Math.round(width / 1.5) + 1);
+          const stout = luck(8) < 0.5; // brick piers, or slim white columns
+          for (let j = 0; j < posts; j++) {
+            const m = -width + 0.25 + ((width * 2 - 0.5) * j) / (posts - 1);
+            const [x, z] = spot(m, edge);
+            const h = eave - 0.45;
+            if (stout) this.shell.box(this.brick, x, base + 0.95, z, 0.5, 1, 0.5, pick(bricks, 4), -yaw);
+            this.shell.box(this.trim, x, base + 0.45 + h / 2, z, stout ? 0.26 : 0.17, h, stout ? 0.26 : 0.17, WHITE, -yaw);
+            this.solidRound(x, z, stout ? 0.25 : 0.12, base, base + eave);
+            // railing between the posts, open in the middle
+            if (j && Math.abs(m - (width * 2 - 0.5) / (posts - 1) / 2) > 0.9) {
+              const l = (width * 2 - 0.5) / (posts - 1);
+              const [rx, rz] = spot(m - l / 2, edge);
+              for (const y of [0.62, 1.32]) this.shell.box(this.trim, rx, base + y, rz, face % 2 ? l : 0.07, 0.07, face % 2 ? 0.07 : l, WHITE, -yaw);
+              for (let q = 1; q < l / 0.32; q++) {
+                const [bx, bz] = spot(m - q * 0.32, edge);
+                this.shell.box(this.trim, bx, base + 0.97, bz, 0.04, 0.66, 0.04, WHITE, -yaw);
+              }
+            }
+          }
+          // solid: the house behind, and the roof over the porch
+          this._solidWing(w, room, base, foot);
+          const under = base + Math.max(2, eave - 0.3);
+          this._solidWing(w, [-w.a, w.a, -w.b, w.b], base, under);
+        } else this._solidWing(w, room, base, foot);
+        if (!(openFront && w !== main && openFront > thick * 2 - 0.6)) this._walls(w, base, foot, room, mat, color, lower);
+
+        // windows, storey by storey
+        const garage = type === 'garage' || type === 'shed';
+        const high = type === 'big' ? 3.5 : 2.85;
+        for (let side = 0; side < 4; side++) {
+          const [plane, from, to] = [[room[1], room[2], room[3]], [room[3], room[0], room[1]], [-room[0], room[2], room[3]], [-room[2], room[0], room[1]]][side];
+          const l = to - from;
+          const front = side === face;
+          if (l < 1.8 || (openFront && w !== main && openFront > thick * 2 - 0.6)) continue;
+          const at = (m) => (side % 2 ? [m, (side === 1 ? 1 : -1) * plane] : [(side === 0 ? 1 : -1) * plane, m]);
+          const clear = (m, y) => {
+            const [u, q] = at(m);
+            const [x, z] = world(w, u, q);
+            return !covers(...local(main, x, z), y, w);
+          };
+          if (garage) {
+            if (front && w === main && type === 'garage') {
+              const doors = l > 5.4 ? 2 : 1;
+              for (let j = 0; j < doors; j++) this._picture(w, base, side, plane, (from + to) / 2 + (doors === 2 ? (j - 0.5) * 2.75 : 0), 0.02, 2.45, 2.15, 'garage', luck(9) < 0.6 ? 0 : 1);
+            } else if (l > 3 && luck(side + 20) < 0.4) this._picture(w, base, side, plane, (from + to) / 2, 1.1, 0.7, 0.9, 'window', 0);
+            continue;
+          }
+          const bays = Math.max(1, Math.round(l / (type === 'big' ? 3.4 : front ? 2.7 : 3.1)));
+          const step = l / bays;
+          const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - from) / step)));
+          for (let f = 0; f < 30; f++) {
+            const y = 0.75 + f * high + 0.55;
+            let any = false;
+            for (let j = 0; j < bays; j++) {
+              const m = from + (j + 0.5) * step;
+              if (y + 1.6 > Math.min(roofAt(w, ...at(m - 0.5)), roofAt(w, ...at(m + 0.5))) - 0.05) continue;
+              any = true;
+              const door = front && w === main && f === 0 && j === middle;
+              if (!clear(m, y) && !(door && porch) && !(front && porch && f === 0 && w === main)) continue;
+              if (door) {
+                this._picture(w, base, side, plane, m, 0.45, 1.15, 2.2, 'door', luck(10) < 0.5 ? 0 : 1);
+                continue;
+              }
+              if (type === 'house' && !front && chance(i * 7 + j, side, f) < 0.2) continue;
+              const wide = type === 'big' ? 1.9 : front && f === 0 ? 1.5 : 0.98;
+              this._picture(w, base, side, plane, m, y, wide, 1.5, 'window', Math.floor(chance(i + j * 3, f + side * 5) * 4));
+            }
+            if (!any) break;
+          }
+          // a small window high in the gable
+          const m = (from + to) / 2;
+          const peak = roofAt(w, ...at(m));
+          const eave = Math.min(roofAt(w, ...at(from)), roofAt(w, ...at(to)));
+          const y = Math.max(eave + 0.35, 0.75 + Math.round(eave / high) * high + 0.2);
+          if (peak - eave > 1.9 && y + 1.3 < peak - 0.5 && clear(m, y)) this._picture(w, base, side, plane, m, y, 0.8, 1.15, 'window', 1);
+        }
+      }
+      if (type !== 'house') continue;
+      // steps to the door
+      {
+        const bays = Math.max(1, Math.round((span * 2) / 2.7));
+        const step = (span * 2) / bays;
+        const m = (Math.max(0, Math.min(bays - 1, Math.floor((doorAt + span) / step))) + 0.5) * step - span;
+        const [x, z] = world(main, ...frontAt(m, deep + 0.6));
+        const g = Math.min(base, groundAt(x, z));
+        if (!porch) this._block(this.stone, x, g - 0.3, z, face % 2 ? 1.9 : 1.2, base + 0.42 - g + 0.3, face % 2 ? 1.2 : 1.9, [0.42, 0.4, 0.37], -yaw);
+      }
+      // planting along the front
+      for (let k = 0; k < 2 + Math.floor(luck(13) * 4); k++) {
+        const m = (chance(i, k, 14) * 2 - 1) * span;
+        if (Math.abs(m - doorAt) < 1.4) continue;
+        const [x, z] = world(main, ...frontAt(m, deep + (porch ? 3 : 0.9)));
+        if (!wings.some((w) => ((p) => Math.abs(p[0]) < w.a + 0.3 && Math.abs(p[1]) < w.b + 0.3)(local(w, x, z)))) this.nature.shrub(x, z, 0.8 + 0.5 * chance(i, k, 15), chance(i, k, 16));
+      }
+      // a brick chimney, inside one end or outside the wall
+      if (luck(11) < 0.62) {
+        const lengthwise = main.kind === ALONG || main.kind === BARN || (main.kind === HIP && main.a > main.b);
+        const e = luck(12) < 0.5 ? -1 : 1;
+        const u = lengthwise ? e * (main.a - 0.5) : (main.off || 0) * main.a + 0.4;
+        const q = lengthwise ? (main.off || 0) * main.b + 0.4 : e * (main.b - 0.5);
+        const [x, z] = world(main, u, q);
+        const y = roofAt(main, u, q);
+        this._block(this.brick, x, base + y - 0.8, z, 0.65, main.hi - y + 1.7, 0.9, [0.9, 0.8, 0.78], -yaw);
+        this.shell.box(this.stone, x, base + main.hi + 0.95, z, 0.78, 0.12, 1.03, [0.4, 0.39, 0.37], -yaw);
+      }
+    }
+  }
+  _solidWing(w, [u0, u1, v0, v1], base, y0) {
+    // a part of a wing keeps the roof of the whole
+    const part = { ...w };
+    if (u1 - u0 < w.a * 2 - 0.01 || v1 - v0 < w.b * 2 - 0.01) {
+      const p = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => world(w, u, v));
+      this.solidPoly(p, [], y0, base + Math.min(roofAt(w, u0, v0), roofAt(w, u1, v1), roofAt(w, u0, v1), roofAt(w, u1, v0)));
+      return;
+    }
+    const r = Math.hypot(w.a, w.b);
+    this._file({ wing: part, base, y0 }, w.x - r, w.x + r, w.z - r, w.z + r);
+  }
+
+  // ---------- garden pools ----------
+  _pools() {
+    const mat = watery(new THREE.MeshLambertMaterial({ color: '#3f97a8', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    mat.userData.raw = true;
+    for (const v of hood.pools) {
+      const p = pairs(v);
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)))), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = Math.max(...p.map((q) => groundAt(...q))) + 0.08;
+      m.receiveShadow = true;
+      m.userData.whole = true;
+      this.scene.add(m);
+    }
+  }
+
+  // ---------- the disused railway under the bluff ----------
+  _railway() {
+    const inside = (x, z) => Math.max(Math.abs(x - BOUNDS.x), Math.abs(z - BOUNDS.z)) < FIELD / 2 - 4;
+    for (const v of hood.rails) {
+      const p = pairs(v);
+      for (let i = 1; i < p.length; i++) {
+        const [a, b] = [p[i - 1], p[i]];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const [dx, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+        const yaw = Math.atan2(-dz, dx);
+        const at = (u, o, y) => {
+          const [x, z] = [a[0] + dx * u - dz * o, a[1] + dz * u + dx * o];
+          return [x, groundAt(a[0] + dx * u, a[1] + dz * u) + y, z];
+        };
+        for (let u = 0; u < l; u += 0.9) {
+          const q = at(u, 0, 0.05);
+          if (inside(q[0], q[2])) this.shell.box(this.wood, ...q, 0.22, 0.16, 2.5, [0.09, 0.075, 0.06], yaw);
+        }
+        for (let u = 0; u < l; u += 6) {
+          const e = Math.min(l, u + 6);
+          if (!inside(...[0, 2].map((k) => at(u, 0, 0)[k]))) continue;
+          for (const o of [-0.72, 0.72]) this.shell.tube(this.metal, [at(u, o, 0.19), at(e, o, 0.19)], 0.05, [0.16, 0.1, 0.07], 4);
+        }
+      }
+    }
+  }
+
+  // ---------- wooden poles and overhead lines ----------
+  _lines() {
+    const { shell } = this;
+    const wood = [0.14, 0.11, 0.085];
+    const black = [0.02, 0.02, 0.022];
+    for (const [ax, az, bx, bz, y10] of hood.wires) {
+      const [a, b] = [[ax / 10, az / 10], [bx / 10, bz / 10]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [dx, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const yaw = Math.atan2(-dz, dx);
+      const n = Math.max(1, Math.round(l / 38));
+      const high = Math.max(8.4, y10 / 10 + 0.9);
+      const poles = [];
+      for (let k = 0; k <= n; k++) {
+        const u = (l * k) / n;
+        // a pole does not stand in a house or a drive: slide it along a little
+        const s = [0, 2, -2, 4, -4, 6, -6].map((d) => [a[0] + dx * (u + d), a[1] + dz * (u + d)]).find(([x, z]) => !this._touch({ x, y: groundAt(x, z) + 1.5, z }, 0.7)) ?? [a[0] + dx * u, a[1] + dz * u];
+        poles.push([s[0], groundAt(...s), s[1]]);
+      }
+      poles.forEach(([x, y, z], k) => {
+        shell.turned(this.wood, x, z, [[y - 0.3, 0.17], [y + high + 0.5, 0.11], [y + high + 0.52, 0]], wood, 8);
+        shell.box(this.wood, x, y + high, z, 0.11, 0.13, 2.2, wood, yaw);
+        this.solidRound(x, z, 0.16, y, y + high + 0.5);
+        if (chance(x, z) < 0.35) {
+          const [tx, tz] = [x - dz * 0.42, z + dx * 0.42];
+          shell.turned(this.metal, tx, tz, [[y + high - 1.9, 0], [y + high - 1.9, 0.24], [y + high - 1, 0.24], [y + high - 0.95, 0]], [0.33, 0.35, 0.36], 10);
+          this.solidRound(tx, tz, 0.26, y + high - 1.9, y + high - 0.95);
+        }
+        if (!k) return;
+        const [px, py, pz] = poles[k - 1];
+        // two power lines on the arm, a thicker telephone cable below
+        for (const [o, h, r] of [[-0.95, 0.12, 0.014], [0.95, 0.12, 0.014], [0.1, -2.4, 0.028]]) {
+          const pts = [];
+          for (let j = 0; j <= 8; j++) {
+            const t = j / 8;
+            pts.push([px + (x - px) * t - dz * o, py + (y - py) * t + high + h - 0.75 * 4 * t * (1 - t), pz + (z - pz) * t + dx * o]);
+          }
+          shell.tube(this.trim, pts, r, black, 3);
+          for (let j = 1; j < pts.length; j++) {
+            const [p, q] = [pts[j - 1], pts[j]];
+            this._file({ wire: [p, q] }, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[2], q[2]), Math.max(p[2], q[2]));
+          }
+        }
+      });
+    }
+  }
+
+  // ---------- trees: height and reach as measured ----------
+  _trees() {
+    const tint = new THREE.Color();
+    hood.trees.forEach(([kind, x10, z10, h10, r10], i) => {
+      const x = x10 / 10;
+      const z = z10 / 10;
+      const h = h10 / 10;
+      const r = r10 / 10;
+      const y = groundAt(x, z);
+      const pick = chance(i, 4);
+      if (kind === 1) {
+        this.nature.fir(x, z, h, Math.max(r, h * 0.16), pick);
+        this.solidRound(x, z, r * 0.6, y, y + h * 0.45);
+        this.solidRound(x, z, r * 0.3, y + h * 0.45, y + h * 0.85);
+        return;
+      }
+      tint.setHSL(0.2 + 0.075 * chance(i, 5), 0.34, 0.34 + 0.24 * chance(i, 12));
+      const deep = Math.min(r * 0.95, h * 0.42); // half the height of the crown
+      const mid = h - deep * 1.02;
+      // small ones are left out of the far distance
+      this.nature[r < 2.2 ? 'bough' : 'broadleaf'](x, mid, z, r * 1.02, pick, tint, deep / r);
+      if (h > 4) this.nature.trunk(x, z, mid, Math.min(h * 0.5, 9), pick);
+      this.solidRound(x, z, 0.12 + h * 0.012, y, y + mid);
+      this._file({ x, y: y + mid, z, ball: r * 0.78, tall: deep / r }, x - r, x + r, z - r, z + r);
+      if (h > 11 && r > 3) {
+        // big trees: a lower bough to one side
+        const e = chance(i, 13) * 6.283;
+        this.nature.bough(x + Math.cos(e) * r * 0.55, mid - deep * 0.62, z + Math.sin(e) * r * 0.55, r * 0.55, 1 - pick, tint, 0.8);
+      }
+    });
+  }
+
+  // ---------- parked cars, where the scan found some ----------
+  _cars() {
+    const body = new THREE.MeshLambertMaterial({ vertexColors: true });
+    body.userData.raw = true;
+    const kinds = { s: parked(body, body, false), h: parked(body, body, true) };
+    this.parked = new Scatter(['s', 'h'], [{ to: 60, parts: (k) => kinds[k] }, { to: 200, parts: (k) => kinds[k].map((p) => ({ ...p, shadow: false })) }]);
+    const paints = ['#c9cbc9', '#e2e2de', '#8d9296', '#8d9296', '#1f2225', '#1f2225', '#3c4247', '#6b1d1f', '#23344c', '#2c4a7a'].map((c) => new THREE.Color(c));
+    for (const [x10, z10, deg, h10] of hood.cars) {
+      const [x, z] = [x10 / 10, z10 / 10];
+      const a = ((deg + (chance(x, z) < 0.5 ? 180 : 0)) * Math.PI) / 180;
+      const tall = h10 > 15; // sports utility, van, pickup
+      const s = tall ? 1.1 : 1;
+      this.parked.add(tall ? 'h' : 's', x, 0, z, s * (tall ? 1.05 : 1), tall ? Math.min(1.3, h10 / 15) : 1, s, a, paints[Math.floor(chance(x, z, 2) * 10)]);
+      const at = (u, v) => [x + Math.cos(a) * u + Math.sin(a) * v, z - Math.sin(a) * u + Math.cos(a) * v];
+      const y = groundAt(x, z);
+      this.solidPoly([at(-2.2, -0.92), at(2.2, -0.92), at(2.2, 0.92), at(-2.2, 0.92)], [], y, y + (tall ? 1.8 : 1.45));
+    }
+    this.nature.wild.push(this.parked);
+  }
+
+  // ---------- beyond the map: more roofs and treetops, the city far off ----------
+  _outskirts() {
+    const half = FIELD / 2;
+    const blob = new THREE.IcosahedronGeometry(1, 1);
+    const spots = [];
+    for (let i = -62; i <= 62; i++)
+      for (let j = -62; j <= 62; j++) {
+        const x = BOUNDS.x + (i + 0.8 * chance(i, j) - 0.4) * 25;
+        const z = BOUNDS.z + (j + 0.8 * chance(i, j, 1) - 0.4) * 25;
+        const out = Math.max(Math.abs(x - BOUNDS.x), Math.abs(z - BOUNDS.z)) - half;
+        const far = Math.hypot(x - BOUNDS.x, z - BOUNDS.z);
+        if (out < 9 || far > 1450) continue;
+        const y = groundAt(x, z) - 0.4;
+        const low = z > BOUNDS.z + half; // the river flats
+        if (chance(i, j, 2) < (low ? 0.4 : 0.72)) spots.push([x, y, z, 5 + 5 * chance(i, j, 3), 9 + 9 * chance(i, j, 4)]);
+        else if (!low && out > 14) {
+          const w = { kind: chance(i, j, 5) < 0.5 ? ALONG : ACROSS, x, z, a: 4.5 + 2 * chance(i, j, 6), b: 4 + 2 * chance(i, j, 7), lo: 5.4, hi: 8.6, off: 0, c: 1, s: 0 };
+          const k = 0.35 + 0.25 * chance(i, j, 8);
+          this._walls(w, y, y - 1, [-w.a, w.a, -w.b, w.b], this.trim, [k, k * 0.95, k * 0.86]);
+          this._roof(w, y, [0.09, 0.085, 0.08]);
+        }
+      }
+    const leaves = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    leaves.userData.surface = 'hedge';
+    const m = new THREE.InstancedMesh(blob, leaves, spots.length);
+    const q = new THREE.Matrix4();
+    const c = new THREE.Color();
+    spots.forEach(([x, y, z, r, h], i) => {
+      q.makeScale(r, h * 0.5, r).setPosition(x, y + h * 0.5, z);
+      m.setMatrixAt(i, q);
+      m.setColorAt(i, c.setHSL(0.23 + 0.05 * chance(i, 1), 0.42, 0.13 + 0.07 * chance(i, 2)));
+    });
+    m.userData.noBake = m.userData.whole = true;
+    m.frustumCulled = false;
+    this.scene.add(m);
+    // the towers of the city centre in their true direction, drawn nearer and
+    // smaller by the same share
+    const own = new Shell();
+    const haze = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5f7484').lerp(HAZE, 0.62), fog: false });
+    const [ux, uz] = [0.91, 0.414];
+    for (let k = 0; k < 26; k++) {
+      const o = (chance(k, 1) - 0.5) * 520;
+      const d = 1720 + 180 * chance(k, 2);
+      const h = (30 + 60 * chance(k, 3) ** 2) * (1.25 - Math.abs(o) / 300);
+      const w = 13 + 12 * chance(k, 4);
+      own.box(haze, BOUNDS.x + ux * d - uz * o, h / 2 - 12, BOUNDS.z + uz * d + ux * o, w, h + 24, w, [1, 1, 1], 0.2);
+    }
+    own.build(this.scene);
+    for (const o of this.scene.children) if (o.material === haze) Object.assign(o, { castShadow: false, receiveShadow: false }).userData.noBake = true;
+  }
+
+  // the small map
+  sketch(g, at, scale) {
+    const trace = (p, close) => {
+      g.beginPath();
+      p.forEach(([x, z]) => g.lineTo(...at(x, z)));
+      if (close) g.closePath();
+    };
+    g.fillStyle = '#2f5d52';
+    for (const [, x, z, , r] of hood.trees) {
+      g.beginPath();
+      g.arc(...at(x / 10, z / 10), (r / 10) * scale, 0, 7);
+      g.fill();
+    }
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = '#69818a';
+    g.fillStyle = '#69818a';
+    for (const v of hood.lots) {
+      trace(pairs(v), true);
+      g.fill();
+    }
+    for (const [kind, w, v] of hood.roads) {
+      if (kind === 'walk') continue;
+      g.lineWidth = (w / 10) * scale;
+      trace(pairs(v));
+      g.stroke();
+    }
+    g.fillStyle = '#3289bc';
+    for (const v of hood.pools) {
+      trace(pairs(v), true);
+      g.fill();
+    }
+    g.fillStyle = '#abc5ca';
+    for (const [, yaw, , , , list] of hood.buildings)
+      for (const q of list) {
+        const w = wing(q, yaw / 1e4);
+        trace([[-w.a, -w.b], [w.a, -w.b], [w.a, w.b], [-w.a, w.b]].map((p) => world(w, ...p)), true);
+        g.fill();
+      }
+  }
+}

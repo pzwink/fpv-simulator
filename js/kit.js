@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { F1, NTU, adoptLand, campus, groundAt } from './place.js';
+import { F1, NTU, OHIO, adoptHood, adoptLand, campus, groundAt } from './place.js';
 
 // Models and photographed materials made in Blender (see art/). Everything is
 // loaded once, before the world is built.
@@ -40,6 +40,7 @@ export async function loadKit(onStep = () => {}) {
   const jobs = [
     ...MODELS.map((m) => readModels(m)),
     ...(NTU ? [fetch(at('ntu.json')).then(async (r) => Object.assign(campus, await r.json()))] : []),
+    ...(OHIO ? [fetch(at('neighborhood.json')).then(async (r) => adoptHood(await r.json()))] : []),
     ...(F1 ? [fetch(at('interlagos.bin')).then(async (r) => adoptLand(await r.arrayBuffer()))] : []),
     ...SURFACES.map(async (s) => {
       const [c, n] = await Promise.all([readTexture(s + '_c', { repeat: true }), readTexture(s + '_n', { srgb: false, repeat: true })]);

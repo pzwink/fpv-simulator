@@ -13,14 +13,14 @@ import { watery } from './scenery.js';
 
 const HASH = 24; // metres, side of a cell for finding solid things quickly
 const CELL = 260; // metres, still meshes are cut into squares of this size
-const pairs = (v) => {
+export const pairs = (v) => {
   const p = [];
   for (let i = 0; i < v.length; i += 2) p.push([v[i] / 10, v[i + 1] / 10]);
   return p;
 };
 const area = (p) => p.reduce((s, b, i) => s + p.at(i - 1)[0] * b[1] - b[0] * p.at(i - 1)[1], 0) / 2;
 const middle = (p) => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a) => s + a[1], 0) / p.length];
-function within(x, z, p) {
+export function within(x, z, p) {
   let odd = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const a = p[j];
@@ -29,7 +29,7 @@ function within(x, z, p) {
   }
   return odd;
 }
-function toLine(x, z, a, b) {
+export function toLine(x, z, a, b) {
   const dx = b[0] - a[0];
   const dz = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
@@ -37,7 +37,7 @@ function toLine(x, z, a, b) {
 }
 const toEdge = (x, z, p) => p.reduce((d, b, i) => Math.min(d, toLine(x, z, p.at(i - 1), b)), 1e9);
 
-function canvas(w, h, paint) {
+export function canvas(w, h, paint) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -48,7 +48,7 @@ function canvas(w, h, paint) {
   t.anisotropy = 8;
   return t;
 }
-const lambert = (color, kind, extra) => {
+export const lambert = (color, kind, extra) => {
   const m = new THREE.MeshLambertMaterial({ color, vertexColors: true, ...extra });
   m.userData.surface = kind;
   return m;
@@ -262,7 +262,7 @@ const FRONTS = {
 };
 
 // ---------- geometry collected per material and map square ----------
-class Shell {
+export class Shell {
   // whole: a single small thing, kept in one piece
   constructor(whole = false) {
     this.whole = whole;
@@ -463,7 +463,7 @@ const frondPicture = () => {
 
 // An everyday car, nose towards +x: lofted body, glass band, four wheels.
 // The body takes the paint of each car; glass, tyres and lights do not.
-function parked(body, trim, hatch) {
+export function parked(body, trim, hatch) {
   const own = new Shell(true);
   // [x, sill, waist, roof, half width at the waist, half width at the roof]
   const rows = hatch
@@ -554,7 +554,7 @@ function bicycle() {
 }
 
 // no cars race here; the rest of the simulator may still ask
-const NO_RACE = { cars: [], samples: [], speed: [0], active: false, tempo() {}, start() {}, stop() {}, step() {}, lead() {}, near: () => false, order: () => [] };
+export const NO_RACE = { cars: [], samples: [], speed: [0], active: false, tempo() {}, start() {}, stop() {}, step() {}, lead() {}, near: () => false, order: () => [] };
 
 export class CampusWorld extends World {
   _build() {

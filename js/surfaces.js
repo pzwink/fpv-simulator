@@ -1,4 +1,4 @@
-import { BOUNDS, F1, FIELD, NTU } from './place.js';
+import { BOUNDS, F1, FIELD, NTU, OHIO } from './place.js';
 import * as THREE from '../vendor/three.module.js';
 import { photo } from './kit.js';
 
@@ -79,7 +79,7 @@ export const shared = {
   uShadowAt: { value: new THREE.Vector3(0, 0, 80) }, // x, z, radius of the live shadow map
   uTime: { value: 0 },
   uHigh: { value: null }, // height of the ground (places with hills)
-  uPlan: { value: null }, // campus: R asphalt, G lawn, B court
+  uPlan: { value: null }, // campus: R asphalt, G lawn, B court (neighbourhood: B gravel, R + B court)
 };
 
 const n2 = (v) => v.toFixed(1);
@@ -94,6 +94,11 @@ float cityAt(vec2 p){ return texture2D(uHigh, ((p - vec2(${n2(BOUNDS.x)}, ${n2(B
       ? `uniform sampler2D uPlan;
 float groundAt(vec2 p){ return 0.; }
 vec3 planAt(vec2 p){ vec2 u = fieldUv(p); return u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ? vec3(0.) : texture2D(uPlan, u).rgb; }
+float cityAt(vec2 p){ return 1. - smoothstep(.55, .85, planAt(p).g); }`
+      : OHIO
+        ? `uniform sampler2D uPlan, uHigh;
+float groundAt(vec2 p){ return texture2D(uHigh, ((p - vec2(${n2(BOUNDS.x)}, ${n2(BOUNDS.z)})) / 4. + 130.5) / 261.).r; }
+vec3 planAt(vec2 p){ vec2 u = fieldUv(p); return u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ? vec3(0., 1., 0.) : texture2D(uPlan, u).rgb; }
 float cityAt(vec2 p){ return 1. - smoothstep(.55, .85, planAt(p).g); }`
       : 'float groundAt(vec2 p){ return 0.; } float cityAt(vec2 p){ return 0.; }'
 }
@@ -275,9 +280,25 @@ const KIND = {
     vec3 court = plan.r * plan.b > .5 ? vec3(.30,.085,.055) * (.8 + .3 * c.g) : vec3(.045,.135,.105) * (.78 + .3 * b.r + .14 * c.g);
     vec3 firm = mix(mix(pave, tar, plan.r), court, plan.b);
     diffuseColor.rgb = mix(firm, diffuseColor.rgb, lawn);`
+          : OHIO
+            ? `vec3 plan = smoothstep(.36, .64, planAt(wp.xz));
+    float lawn = plan.g;
+    // watered front lawns: greener and more even than a field
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.062,.108,.026) * (.55 + .5 * tuft + .3 * b.r) * mix(vec3(1.), p, .4), .62);
+    vec4 big = texture2D(uNoise, wp.xz * .021);
+    // pavements and drives of pale concrete, cast in squares of a stride
+    vec2 slab = abs(fract(wp.xz / 1.5) - .5);
+    float joint = smoothstep(.478, .494, max(slab.x, slab.y)) * (1. - smoothstep(.01, .06, fw));
+    float tone = fract(sin(dot(floor(wp.xz / 1.5), vec2(12.99, 78.23))) * 43758.5);
+    vec3 pave = vec3(.275,.262,.236) * (.74 + .22 * b.r + .14 * c.g + .14 * tone * (1. - smoothstep(.05, .4, fw))) * (1. - .5 * joint);
+    vec3 tar = vec3(.092,.095,.099) * (.72 + .36 * big.r + .16 * c.g + .16 * d.b);
+    vec3 stones = vec3(.150,.138,.122) * (.55 + .5 * c.g + .6 * d.b);
+    vec3 court = vec3(.045,.120,.100) * (.8 + .2 * c.g);
+    vec3 firm = mix(mix(pave, tar, plan.r), mix(stones, court, plan.r), plan.b);
+    diffuseColor.rgb = mix(firm, diffuseColor.rgb, lawn);`
           : ''
     }
-    h = 2.4 * texture2D(uNoise, wp.xz * .0113).r + .20 * b.r + .04 * c.g + .008 * d.b;${NTU ? 'h *= .08 + .92 * lawn; tilt *= .15 + .85 * lawn;' : ''}` },
+    h = 2.4 * texture2D(uNoise, wp.xz * .0113).r + .20 * b.r + .04 * c.g + .008 * d.b;${NTU ? 'h *= .08 + .92 * lawn; tilt *= .15 + .85 * lawn;' : OHIO ? 'h = (.03 * c.g + .008 * d.b) * (.1 + .9 * lawn); tilt *= .15 + .85 * lawn;' : ''}` },
 };
 KIND.corrugated = KIND.metal;
 const indoor = '.92, .80, .66';

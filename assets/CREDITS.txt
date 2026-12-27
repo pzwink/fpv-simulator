@@ -41,3 +41,15 @@ assets/ntu.json (National Taiwan University campus)
   This derived file is available under the same licence; it is made by
   art/campus.py. Heights that the map does not give are estimates. Fronts,
   roofs and landmark details are modelled freely. Not affiliated with NTU.
+
+assets/neighborhood.json (Ohio Neighborhood)
+  Streets, drives, building outlines, car parks, pools and railway:
+  (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0
+  https://www.openstreetmap.org/copyright
+  Relief, building heights, roof shapes, trees, parked cars, overhead lines:
+  U.S. Geological Survey, 3D Elevation Program, laser scan of 2019
+  https://www.usgs.gov/3d-elevation-program (public domain)
+  This derived file is available under the ODbL as well; it is made by
+  art/neighborhood_lidar.py and art/neighborhood.py. Wall materials, colours,
+  windows, doors, porch details and poles are made up, and so is everything
+  beyond the edge of the map. No real house is depicted.
