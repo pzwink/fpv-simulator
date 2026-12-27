@@ -1743,6 +1743,7 @@ function frame(now) {
       '°' +
       (missing ? ' · out of view, zoom out or turn tracking on' : settings.groundTrack ? ' · tracking' : ' · fixed direction');
   }
+  world.kid?.update(isPaused() ? 0 : dt, drone);
   if (duo.on) duo.film(cam);
   view.style.cursor = settings.view === 'chase' ? (orbit.id === null ? 'grab' : 'grabbing') : '';
   world.update(dt, now / 1000, cam);

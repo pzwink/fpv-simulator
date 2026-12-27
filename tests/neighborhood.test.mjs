@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pavement, replaced } from '../js/landmarks.js';
+import { Runner } from '../js/kid.js';
 import { roofAt, wing } from '../js/neighborhood.js';
 const map = JSON.parse(await readFile(new URL('../assets/neighborhood.json', import.meta.url), 'utf8'));
 
@@ -88,6 +89,42 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
 test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
   const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
   const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
-  for (const name of ['neighborhood', 'landmarks', 'bluehouse', 'whitehouse'])
+  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'bluehouse', 'whitehouse'])
     for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
+});
+
+test('no drone catches the kid on the football field, and he stays on it', () => {
+  for (const speed of [3, 8, 16, 39]) {
+    let k = 7;
+    const kid = new Runner(() => ((k = (k * 16807) % 2147483647) / 2147483647));
+    const d = { u: 0, v: 0, h: 1, du: 0, dv: 0, flying: true };
+    let [near, drops, looks] = [1e9, 0, 0];
+    for (let i = 0; i < 80 * 60; i++) {
+      // straight at him, all the time
+      const [a, b] = [kid.u - d.u, kid.v - d.v];
+      const l = Math.hypot(a, b);
+      Object.assign(d, { du: (a / l) * speed, dv: (b / l) * speed });
+      d.u += d.du / 80;
+      d.v += d.dv / 80;
+      const before = kid.look;
+      if (kid.step(1 / 80, d)) drops++;
+      if (kid.look > before) looks++;
+      near = Math.min(near, Math.hypot(kid.u - d.u, kid.v - d.v));
+      assert.ok(Math.hypot(kid.u, Math.max(0, Math.abs(kid.v) - 46)) < 38, `${speed} m/s: at ${kid.u}, ${kid.v}`);
+    }
+    assert.ok(near > 1.6, `${speed} m/s: ${near} m`);
+    assert.equal(drops, 1);
+    assert.ok(looks > 10);
+  }
+});
+
+test('left alone, the kid fetches the book and reads on', () => {
+  const kid = new Runner(() => 0.5);
+  const d = { u: kid.u, v: kid.v + 3, h: 1, du: 0, dv: 0, flying: true };
+  assert.ok(kid.step(1 / 80, d));
+  assert.ok(kid.book);
+  d.flying = false;
+  for (let i = 0; i < 80 * 60; i++) kid.step(1 / 80, d);
+  assert.equal(kid.state, 'walk');
+  assert.equal(kid.book, null);
 });

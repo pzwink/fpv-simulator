@@ -7,6 +7,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
 import { known as painted, landmarks, pavement, replaced, taken } from './landmarks.js';
+import { Kid } from './kid.js';
 import { BOUNDS, FIELD, groundAt, hood, standAt } from './place.js';
 import { shared, surface } from './surfaces.js';
 import { Grass, Nature, chance } from './foliage.js';
@@ -180,6 +181,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this._outskirts();
     this.shell.build(s);
     this._buildHoverTarget();
+    this.kid = new Kid(s);
     this._updateScenery = addSky(s);
   }
 
@@ -202,6 +204,7 @@ export class NeighborhoodWorld extends CampusWorld {
         const d = Math.hypot(u - cu, v - cv);
         if (d >= r || p.y < q.y0 - r) continue;
         const over = (p.y - q.base - roofAt(q.wing, cu, cv)) * 0.86; // roofs lean
+        if (q.thick && over < -q.thick - r) continue; // a roof with a room below it
         if (over <= 0) return over > -0.8 ? 'Hit a roof' : 'Hit a building';
         if (d * d + over * over < r * r) return 'Hit a roof';
       } else if (q.ball) {

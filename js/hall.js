@@ -50,22 +50,47 @@ const blocks = () =>
     }
   });
 
-export function hall(town, g) {
-  const { shell, brick, trim } = town;
+const ONE = [1, 1, 1];
+// what rooms are made of, for this hall and for js/nave.js; F: height of the floor
+export function kit(town, g, F) {
+  const { shell } = town;
   // indoors no sun: everything gives off a little light of its own
   const lit = (color, glow = 0.42, map = null) => lambert(color, 'plain', { emissive: color, emissiveIntensity: glow, map, emissiveMap: map });
-  const ONE = [1, 1, 1];
+  const box = (m, u0, u1, y0, y1, v0, v1, hard = false) => g.box(m, u0, u1, y0, y1, v0, v1, ONE, hard);
+  // raised: there is room to fly below it
+  const stand = (u0, u1, v0, v1, y, raised = false) => floors.push({ x: g.x, z: g.z, c: g.c, s: g.s, u0, u1, v0, v1, y: g.base + y, raised });
+  const laid = (m, u0, u1, v0, v1, y, uv = null) => shell.quad(m, g.p(u0, y, v1), g.p(u1, y, v1), g.p(u1, y, v0), g.p(u0, y, v0), ONE, uv);
+  // round bar between two places; stops the drone
+  const bar = (m, a, b, r = 0.05, hard = true) => {
+    const [p, q] = [g.p(...a), g.p(...b)];
+    shell.tube(m, [p, q], r, ONE, 8);
+    if (hard) town.solidBar(p, q, r);
+  };
+  // a hoop round (u, y, v): upright across v, 'across' upright across u, or lying flat
+  const hoop = (m, u, y, v, r, lie = false) => {
+    const n = 28;
+    const at = (i) => {
+      const [c, s] = [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r];
+      return lie === 'across' ? [u, y + s, v + c] : lie ? [u + c, y, v + s] : [u + c, y + s, v];
+    };
+    shell.tube(m, Array.from({ length: n + 1 }, (_, i) => g.p(...at(i))), 0.07, ONE, 8);
+    for (let i = 0; i < n; i++) town.solidBar(g.p(...at(i)), g.p(...at(i + 1)), 0.07);
+  };
+  const foot = (m, u, v) => box(m, u - 0.35, u + 0.35, F, F + 0.07, v - 0.35, v + 0.35);
+  return { lit, box, bar, hoop, laid, stand, foot };
+}
+
+export function hall(town, g) {
+  const { shell, brick, trim } = town;
+  const { lit, box, bar, hoop, laid, stand, foot } = kit(town, g, FLOOR);
   const [wood, wall, white, lamp, blue, dark] = [lit('#ffffff', 0.4, court()), lit('#ffffff', 0.36, blocks()), lit('#d9d7cf', 0.34), lit('#fff6e0', 2.4), lit('#1f4f96'), lit('#2b2f36')];
   const [red, orange, yellow, green, violet, mat] = ['#d8352b', '#f07a1c', '#f3c622', '#2fae55', '#8a4fd1', '#2d6fb8'].map((c) => lit(c));
-  const box = (m, u0, u1, y0, y1, v0, v1, hard = false) => g.box(m, u0, u1, y0, y1, v0, v1, ONE, hard);
   // painted blocks keep their size on every side
   const blocky = (u0, u1, y0, y1, v0, v1, hard = false) => {
     for (const w of Object.values(g.sides(u0, u1, v0, v1))) shell.quad(wall, w.p(0, y0, 0), w.p(w.l, y0, 0), w.p(w.l, y1, 0), w.p(0, y1, 0), ONE, [0, y0 / 4, w.l / 4, y0 / 4, w.l / 4, y1 / 4, 0, y1 / 4]);
     if (hard) g.solid(u0, u1, y0, y1, v0, v1);
   };
   const F = FLOOR;
-  const stand = (u0, u1, v0, v1, y) => floors.push({ x: g.x, z: g.z, c: g.c, s: g.s, u0, u1, v0, v1, y: g.base + y });
-  const laid = (m, u0, u1, v0, v1, y, uv = null) => shell.quad(m, g.p(u0, y, v1), g.p(u1, y, v1), g.p(u1, y, v0), g.p(u0, y, v0), ONE, uv);
 
   // ---------- floors: to stand on, from the steps to the far wall ----------
   stand(-2.6, 2.6, -9, -6.4, F);
@@ -143,21 +168,6 @@ export function hall(town, g) {
   }
 
   // ---------- things to fly through ----------
-  // round bar between two places; stops the drone
-  const bar = (m, a, b, r = 0.05, hard = true) => {
-    const [p, q] = [g.p(...a), g.p(...b)];
-    shell.tube(m, [p, q], r, ONE, 8);
-    if (hard) town.solidBar(p, q, r);
-  };
-  // a hoop round (u, y, v): 'w' stands across the lane, 'flat' lies level
-  const hoop = (m, u, y, v, r, flat = false) => {
-    const n = 28;
-    const at = (i) => ((a) => (flat ? [u + Math.cos(a) * r, y, v + Math.sin(a) * r] : [u + Math.cos(a) * r, y + Math.sin(a) * r, v]))((i / n) * Math.PI * 2);
-    shell.tube(m, Array.from({ length: n + 1 }, (_, i) => g.p(...at(i))), 0.07, ONE, 8);
-    for (let i = 0; i < n; i++) town.solidBar(g.p(...at(i)), g.p(...at(i + 1)), 0.07);
-  };
-  const foot = (m, u, v) => box(m, u - 0.35, u + 0.35, F, F + 0.07, v - 0.35, v + 0.35);
-
   // five hoops, each smaller than the last, up and down
   [[13, 1.9, 1.15, red], [17, 3, 1.05, orange], [21, 1.7, 0.95, yellow], [25, 3.6, 0.85, green], [29, 2.1, 0.72, violet]].forEach(([v, y, r, m], i) => {
     const u = LANES.hoops + [0, -0.8, 0.7, -0.5, 0][i];

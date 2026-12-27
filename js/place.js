@@ -88,9 +88,11 @@ export const groundAt = F1
 // floors inside buildings, in axes of their own: {x, z, c, s, u0, u1, v0, v1, y}
 export const floors = [];
 // where a drone can stand: a floor if there is one, else the ground
-export const standAt = (x, z) => {
+// of a raised floor only the upper side counts: h is the height of the drone
+export const standAt = (x, z, h = -Infinity) => {
   let y = groundAt(x, z);
   for (const f of floors) {
+    if (f.raised && h < f.y - 0.05) continue;
     const [dx, dz] = [x - f.x, z - f.z];
     const [u, v] = [dx * f.c + dz * f.s, -dx * f.s + dz * f.c];
     if (u > f.u0 && u < f.u1 && v > f.v0 && v < f.v1) y = Math.max(y, f.y);

@@ -43,7 +43,7 @@ export class Drone {
     return craft.radius;
   }
   ground(x, z) {
-    return standAt(x, z);
+    return standAt(x, z, this.pos?.y);
   }
   // height of the body when it stands on the ground right here
   get rest() {

@@ -1643,6 +1643,24 @@ const HALL_COURSE = {
   start: (([x, z]) => ({ x, z, y: 1.7, yaw: Math.PI - 0.0548 }))(inHall(0, 1)),
 };
 
+// and in the tall church (js/nave.js), in its axes, from the doors to the altar
+const inNave = (u, v) => [360 + u * Math.cos(0.0551) - v * Math.sin(0.0551), -68 + u * Math.sin(0.0551) + v * Math.cos(0.0551)];
+const NAVE_FLOOR = -1.31;
+const naveGate = ([u, v, h, du, dv, more = {}]) => {
+  const [[x, z], [x1, z1]] = [inNave(u, v), inNave(u + du, v + dv)];
+  return { x, z, y: NAVE_FLOOR + h, dir: [x1 - x, z1 - z], foot: NAVE_FLOOR + (more.up ? h - 1.12 : 0), ...more };
+};
+const NAVE_COURSE = {
+  id: 'nave',
+  name: 'Church course',
+  color: '#ff7a1a',
+  desc: 'Indoors: 8 gates through the tall church. Slalom up the middle, round behind the altar screen, climb through the hoops, turn over the balcony, fly above the beams, dive through the ring of lamps, and home along the low aisle. The clock starts at gate 1. N mode recommended.',
+  gates: [[-9.8, 0, 1.5, 1, 0], [10.8, 0, 1.7, 1, 0], [17.9, 0, 1.9, 0, -1, { w: 1.6 }], [-11.2, -3.4, 5.2, -1, 0, { up: true, w: 1.8 }], [-11.2, 0, 8.8, 1, 0, { up: true }], [12.2, 0, 5.1, 1, 0, { hoop: true, r: 1.2, hung: true }], [13.4, 9.7, 1.5, -1, 0, { w: 1.8 }], [-12, 9.7, 1.5, -1, 0, { w: 1.8 }]].map(naveGate),
+  size: { w: 2, h: 1.6 },
+  venue: () => {},
+  start: (([x, z]) => ({ x, z, y: NAVE_FLOOR + 1.4, yaw: -Math.PI / 2 - 0.0551 }))(inNave(-13, 0)),
+};
+
 class GateCourse extends Mission {
   constructor(ctx, cfg) {
     super(ctx);
@@ -1683,12 +1701,13 @@ class GateCourse extends Mission {
     group.rotation.y = Math.atan2(-g.dir.x, -g.dir.z);
     const top = g.y + h / 2;
     const bottom = g.y - h / 2;
+    const foot = g.foot ?? 0; // indoors the floor is not at 0, or the gate hangs
     const bars = [
-      [-(w / 2 + t / 2), top / 2, t, top],
-      [w / 2 + t / 2, top / 2, t, top],
+      [-(w / 2 + t / 2), (top + foot) / 2, t, top - foot],
+      [w / 2 + t / 2, (top + foot) / 2, t, top - foot],
       [0, top + t / 2, w + 2 * t, t],
     ];
-    if (bottom > 0.3) bars.push([0, bottom - t / 2, w + 2 * t, t]);
+    if (bottom > foot + 0.3) bars.push([0, bottom - t / 2, w + 2 * t, t]);
     for (const [cx, cy, sx, sy] of bars) {
       const m = new THREE.Mesh(roundBar(sx, sy, t), g.mat);
       m.position.set(cx, cy, 0);
@@ -1707,12 +1726,12 @@ class GateCourse extends Mission {
     g.group = group;
     for (const sx of [-1, 1]) {
       const p = g.center.clone().addScaledVector(right, sx * (w / 2 + t / 2));
-      this.cylinders.push({ x: p.x, z: p.z, r: t / 2, y0: 0, y1: top + t });
+      this.cylinders.push({ x: p.x, z: p.z, r: t / 2, y0: foot, y1: top + t });
     }
     const L = g.center.clone().addScaledVector(right, -w / 2);
     const R = g.center.clone().addScaledVector(right, w / 2);
     this.chain(L.clone().setY(top + t / 2), R.clone().setY(top + t / 2));
-    if (bottom > 0.3) this.chain(L.clone().setY(bottom - t / 2), R.clone().setY(bottom - t / 2));
+    if (bottom > foot + 0.3) this.chain(L.clone().setY(bottom - t / 2), R.clone().setY(bottom - t / 2));
   }
   buildHoop(g) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(g.r, 0.09, 10, 48), g.mat);
@@ -1724,9 +1743,12 @@ class GateCourse extends Mission {
     pole.position.set(g.x + g.r + 0.12, g.y / 2, g.z);
     const plate = textSprite(String(g.index + 1) + '↓', '#fff', 'rgba(0,0,0,0.6)', 1.2);
     plate.position.set(g.x, g.y + 1.2, g.z);
-    this.group.add(ring, pole, plate);
+    this.group.add(ring, plate);
     g.group = ring;
-    this.cylinders.push({ x: g.x + g.r + 0.12, z: g.z, r: 0.06, y0: 0, y1: g.y });
+    if (!g.hung) {
+      this.group.add(pole);
+      this.cylinders.push({ x: g.x + g.r + 0.12, z: g.z, r: 0.06, y0: 0, y1: g.y });
+    }
     const steps = 44;
     for (let k = 0; k < steps; k++) {
       const a = (k / steps) * Math.PI * 2;
@@ -1869,6 +1891,11 @@ export class HallCourse extends GateCourse {
     super(ctx, HALL_COURSE);
   }
 }
+export class NaveCourse extends GateCourse {
+  constructor(ctx) {
+    super(ctx, NAVE_COURSE);
+  }
+}
 export class GateCourseMeadow extends GateCourse {
   constructor(ctx) {
     super(ctx, COURSES.meadow);
@@ -1942,4 +1969,4 @@ const HERE = [
   FollowCar,
 ];
 // the F1 circuit has only the drills that do not need their own ground
-export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : OHIO ? [FreeFlight, HallCourse, SpotLanding, NoseIn] : HERE;
+export const MISSION_TYPES = F1 ? [FreeFlight, FollowCar, SpotLanding, NoseIn] : NTU ? [FreeFlight, CampusTour, SpotLanding, NoseIn] : OHIO ? [FreeFlight, HallCourse, NaveCourse, SpotLanding, NoseIn] : HERE;

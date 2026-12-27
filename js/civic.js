@@ -1,6 +1,7 @@
 // Public buildings and churches of the Ohio neighbourhood, modelled by hand:
 // the library with its open-air stage, the old town hall, two churches and a tower of flats.
 import { groundAt } from './place.js';
+import { nave } from './nave.js';
 import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, RED, STONE, TAR, WHITE, placed } from './sites.js';
 
 const LIBRARY = [-145, 507, 0.0513];
@@ -27,7 +28,7 @@ export const CIVIC_PAVED = [
   [CHAPEL, -24, -16, -1.2, 1.8],
 ];
 // no trees here, whatever the scan saw then: the stage, the main doors, the lit front
-export const CIVIC_OPEN = [[TOWER, -38, 34, -11, 15], [TOWER, -7, 5, -37, -9], [LIBRARY, 31, 47, -9, 24], [LIBRARY, 1, 13, -30, -16], [HALL, -8, 2, -30, -20], [NAVE, -34, -20, -6, 6], [CHAPEL, -28, -15, -5, 6]];
+export const CIVIC_OPEN = [[TOWER, -38, 34, -11, 15], [TOWER, -7, 5, -37, -9], [LIBRARY, 31, 47, -9, 24], [LIBRARY, 1, 13, -30, -16], [HALL, -8, 2, -30, -20], [NAVE, -34, -20, -6, 6], [NAVE, -21, 20, -12, 12], [CHAPEL, -28, -15, -5, 6]];
 const MEMBRANE = [0.62, 0.61, 0.58]; // pale flat roofs
 const SLATE = [0.2, 0.205, 0.21];
 const BRICK = [1.25, 0.85, 0.72];
@@ -281,36 +282,12 @@ function bow(town) {
   const g = placed(town, NAVE, [[-21, -8], [-21, 0], [-21, 8]], 0.1);
   const roof = [0.065, 0.06, 0.06];
   const pale = [0.5, 0.45, 0.36];
-  g.mass(ALONG, -18.6, 19.4, -8.2, 8.2, 3.1, 12.2, stone, pale, roof);
-  for (const [v0, v1] of [[-11.6, -7.6], [7.6, 11.6]]) {
-    g.flat(-17.5, 19.2, v0, v1, 3.05, 3.05, 0.2, stone, pale, WHITE);
-    const w = v0 < 0 ? g.wall([19.2, v0], [-17.5, v0]) : g.wall([-17.5, v1], [19.2, v1]);
-    w.rows('pair', 10, [0.7], 1.7, 1.8);
-  }
-  // the bow: both halves of the front lean out to the ridge
-  const [L, R, T] = [[-18.6, 0, 8.2], [-18.6, 0, -8.2], [-21.6, 13.2, 0]];
-  const foot = [-19.6, -1, 0];
-  g.sheet(stone, [[L[0], -1, L[2]], [L[0], 3.1, L[2]], T, foot], pale);
-  g.sheet(stone, [[R[0], -1, R[2]], [R[0], 3.1, R[2]], T, foot], pale);
+  nave(town, g, pale, roof);
   // roof over it, with a dark edge
   for (const e of [-1, 1]) {
     g.sheet(shingle, [[-18.4, 2.7, e * 8.7], [-19.3, 2.7, e * 8.7], [-22.4, 13.35, 0], [-18.4, 12.35, 0]], roof);
     g.strut(trim, [-19.3, 2.55, e * 8.7], [-22.4, 13.2, 0], 0.2, [0.1, 0.09, 0.085]);
   }
-  // glass between slender pale bars, wide below and pointed at the ridge
-  const glass = [0.06, 0.09, 0.12];
-  const at = (t, y) => [-19.72 - (1.98 * y) / 13.2 - (1 - Math.abs(t)) * 0.12, y, t * 1.75 * (1 - y / 12.7)];
-  for (const [a, b] of [[-1, 0], [0, 1]]) g.sheet(trim, [at(a, 0.1), at(b, 0.1), at(b, 12.4), at(a, 12.4)], glass);
-  for (const t of [-1, -0.5, 0, 0.5, 1]) {
-    const [p, q] = [at(t, 0), at(t, 12.5)];
-    const d = 0.05;
-    g.sheet(trim, [[p[0] - d, p[1], p[2] - d], [p[0] - d, p[1], p[2] + d], [q[0] - d, q[1], q[2] + d], [q[0] - d, q[1], q[2] - d]], WHITE);
-  }
-  for (let y = 1.6; y < 11.5; y += 1.3) for (const e of [-1, 1]) g.strut(trim, [at(0, y)[0] - 0.06, y, 0], [at(e, y)[0] - 0.06, y, at(e, y)[2]], 0.04, WHITE);
-  const door = g.wall([-19.85, -1.3], [-19.85, 1.3]);
-  door.pic('glass', 1.3, 0.05, 2.3, 2.4, 0.25);
-  door.box(trim, 0.1, 2.5, 2.45, 2.62, 0.1, 0.3, WHITE);
-  g.solid(-20.2, -18.6, -1, 5, -3, 3);
   // parish rooms behind it
   const p = placed(town, PARISH, [[8, -5], [16, -14], [8, 5]], 0.1);
   p.flat(12, 27.5, -13.5, -5.4, 3.2, 3.4, 0.25, brick, [1.1, 0.9, 0.82], CREAM);
