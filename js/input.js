@@ -1,10 +1,13 @@
 import { normalize } from './controls.js';
+import { motionSticks } from './motion3.js';
 // Combines the DJI remote, any Gamepad-API controller and the keyboard into
 // one set of sticks: {throttle, yaw, pitch, roll, wheel} in -1..1.
 
 export class Input {
-  constructor(rc, settings) {
+  constructor(rc, settings, motion = null, limits = null) {
     this.rc = rc;
+    this.motion = motion; // RC Motion 3
+    this.limits = limits; // () => speeds of the current flight mode
     this.settings = settings; // {stickMode, invert:{throttle,yaw,pitch,roll}, deadzone}
     this.keys = new Set();
     this.source = 'keyboard';
@@ -48,7 +51,12 @@ export class Input {
         normalize(a[k], c[k] || 0, this.settings.range?.[k]?.min ?? -1, this.settings.range?.[k]?.max ?? 1);
       return this._fromSticks(...['lx', 'ly', 'rx', 'ry', 'wheel'].map(axis));
     }
-    if (this.rc.everLive) {
+    if (this.motion?.live) {
+      this.source = 'Motion 3';
+      this.raw = motionSticks(this.motion, this.limits());
+      return { ...this.raw };
+    }
+    if (this.rc.everLive || this.motion?.everLive) {
       // the remote was working and dropped out: hold the sticks neutral
       // (the game pauses) instead of silently switching to the keyboard
       this.source = 'remote disconnected';

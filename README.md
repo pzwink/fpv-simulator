@@ -11,7 +11,8 @@ A free practice simulator for the DJI Neo 2, flown with the RC-N3 remote (or the
 
 - Flight modes C / N / S (GPS, auto-brake) and A / M (FPV angle / acro)
 - Gate races Lv1–Lv7, waypoint route, figure eight, brake and slalom drills, orbit and dolly shots
-- RC-N3 over USB-C via Web Serial (Chrome or Edge on a desktop)
+- RC-N1, RC-N2 and RC-N3 over USB-C via Web Serial (Chrome or Edge on a desktop)
+- RC Motion 3 over WebUSB (experimental; Windows needs the WinUSB driver)
 
 - Two aircraft: DJI Neo 2, and DJI FPV (27 m/s in S, about 39 m/s in M). The real DJI FPV does not work with the RC-N3; the simulator lets you practise its speed with it
 - Three places: the training field, the Interlagos circuit at 1:1 with its real 43 m of relief, and the campus of National Taiwan University at 1:1 (building outlines, roads, ponds and royal palms from OpenStreetMap; fronts, old trees, lamps and parked cars modelled after how the place looks from the street). The race cars' speed can be matched to the aircraft or set to 30 / 50 / 75 / 100 % of the real pace

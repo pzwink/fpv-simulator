@@ -10,6 +10,8 @@ import { Video, createGuide } from './display.js';
 import * as THREE from '../vendor/three.module.js';
 import { DjiRemote } from './rc.js';
 import { Input } from './input.js';
+import { EASY, startTrick, trickBlocked, turn } from './tricks.js';
+import { Motion3, MotionCalibration, pointing } from './motion3.js';
 import { Drone, MODES } from './physics.js';
 import { CRAFTS, chooseCraft, craft } from './craft.js';
 import { buildFpvMesh } from './airframe-fpv.js';
@@ -40,6 +42,7 @@ const DEFAULTS = {
   stickMode: 2,
   invert: { throttle: false, yaw: false, pitch: false, roll: false },
   deadzone: 0.03,
+  motionSens: 0.5,
   rcCenter: { lx: 0, ly: 0, rx: 0, ry: 0 },
   mode: 'S',
   task: 'free',
@@ -127,7 +130,9 @@ const drone = new Drone();
 drone.handling = settings.handling;
 const guide = createGuide(scene, world);
 const rc = new DjiRemote();
-const input = new Input(rc, settings);
+const motion = new Motion3();
+const input = new Input(rc, settings, motion, () => ({ ...MODES[drone.mode], vmax: drone.vmax, sens: settings.motionSens, landed: drone.onGround || drone.crashed }));
+const remoteLive = () => rc.live || motion.live;
 const trail = new Trail(scene);
 const history = new History(20, 0.1);
 
@@ -359,6 +364,7 @@ function setCraft(id) {
 function setMode(m) {
   m = flown(m);
   if (!MODES[m]) return;
+  if (motion.trick && !['C', 'N'].includes(m)) setEasyAcro(false);
   drone.setMode(m);
   resetResponse();
   history.clear();
@@ -411,6 +417,7 @@ addEventListener('keydown', (e) => {
   else {
     const modeKeys = { Digit1: 'C', Digit2: 'N', Digit3: 'S', Digit4: 'A', Digit5: 'M' };
     if (modeKeys[k]) setMode(modeKeys[k]);
+    if (k === 'Digit6' && motion.live) setEasyAcro(!motion.trick);
   }
 });
 // pause when the window loses focus or the tab is hidden
@@ -556,6 +563,7 @@ function slider(id, key, fmt) {
     if (key === 'sportMul' && drone.mode === 'S' && mission.id === 'brake') mission.onReset();
   });
 }
+slider('motionSens', 'motionSens', (v) => `${Math.round(v * 100)}%`);
 slider('deadzone', 'deadzone', (v) => `${(v * 100).toFixed(1)}%`);
 slider('sportMul', 'sportMul', (v) => `${v.toFixed(1)}×`);
 slider('fov', 'fov', (v) => `${v}°`);
@@ -650,7 +658,7 @@ function syncPanel() {
   $('taskDesc').textContent = mission ? mission.desc : '';
   $('pstatus').innerHTML =
     `<span>${craft.name} · ${MODES[drone.mode].label}</span><span>${mission ? mission.name : ''}</span>` +
-    `<span class="${rc.live ? 'ok' : ''}">${rc.live ? '● Remote connected' : '○ Keyboard'}</span>`;
+    `<span class="${remoteLive() ? 'ok' : ''}">${motion.live ? '● Motion 3 connected' : rc.live ? '● Remote connected' : '○ Keyboard'}</span>`;
   document.body.classList.toggle('nohud', !settings.showHud);
   $('sticks').style.display = settings.showSticks ? '' : 'none';
   $('minimap').style.display = settings.showMap ? '' : 'none';
@@ -677,8 +685,141 @@ $('rcConnect').onclick = async () => {
     rcMessage(e.message, 'bad');
   }
 };
-$('rcDisconnect').onclick = () => rc.disconnect().then(() => rcMessage('Disconnected.'));
-$('rcCenter').onclick = () => calibrateCenter(true);
+$('rcDisconnect').onclick = () =>
+  Promise.all([rc.disconnect(), motion.disconnect()]).then(() => rcMessage('Disconnected.'));
+$('rcCenter').onclick = () => {
+  if (motion.live) {
+    startCalibration();
+  } else calibrateCenter(true);
+};
+
+// ---------- RC Motion 3 ----------
+let calibration = null; // while running, the game is paused
+function startCalibration() {
+  calibration = new MotionCalibration(motion);
+  game.pause.add('calibrate');
+  document.body.classList.add('calibrating');
+  panel.classList.remove('open');
+}
+function calibrationStep() {
+  if (!calibration) return;
+  if (motion.live) calibration.step();
+  if (!calibration.done && (motion.live || motion.everLive)) return;
+  if (calibration.done) {
+    rcMessage('✓ Motion 3 ready. Press the lock button twice to start the motors.', 'good');
+    flash('Ready', 900);
+  }
+  calibration = null;
+  game.pause.delete('calibrate');
+  document.body.classList.remove('calibrating');
+}
+$('motionConnect').disabled = !Motion3.supported();
+$('motionConnect').onclick = async () => {
+  try {
+    rcMessage('Connecting…');
+    await motion.connect();
+    if (rc.connected) await rc.disconnect(); // one remote flies at a time
+    if (!motion.everLive) rcMessage('Motion 3 open, waiting for data…');
+  } catch (e) {
+    rcMessage(e.message, 'bad');
+  }
+};
+motion.onStatus = (s) => {
+  if (s === 'live' && drone.mode === 'S') setMode('N'); // start gently, Mode button for Sport
+  if (s === 'live') {
+    rcMessage('✓ Motion 3 connected. Hold it upright and press the lock button.', 'good');
+    startCalibration();
+  }
+  if (s === 'error') rcMessage('The Motion 3 was disconnected (unplugged or switched off). Plug it back in to continue.', 'bad');
+};
+// Easy ACRO: the dial picks the move, the joystick does it
+function setEasyAcro(on) {
+  if (on && capture.recording) {
+    $('easyAcro').checked = false;
+    flash('Stop recording first');
+    return;
+  }
+  if (on && !['C', 'N'].includes(drone.mode)) setMode('N');
+  motion.trick = on ? 'flip' : null;
+  $('easyAcro').checked = on;
+  flash(on ? 'Easy ACRO on · dial: choose the move, joystick: do it' : 'Easy ACRO off', on ? 2500 : 1000);
+}
+$('easyAcro').onchange = (e) => setEasyAcro(e.target.checked);
+motion.onDial = (step) => {
+  const at = EASY.findIndex(([id]) => id === motion.trick);
+  motion.trick = EASY[THREE.MathUtils.clamp(at + step, 0, EASY.length - 1)][0];
+};
+motion.onTrick = (x, y) => {
+  if (calibration || isPaused() || drone.isAcro) return;
+  const why = returning() ? 'Not while returning home' : trickBlocked(drone);
+  if (why) {
+    if (why !== 'wait') flash(why, 1200);
+    return;
+  }
+  game.autoClimb = false;
+  assist.reset();
+  startTrick(drone, motion.trick, x, y);
+};
+// Buttons as in DJI's RC Motion 3 manual
+let lockPresses = [];
+const returning = () => assist.phase.startsWith('Return');
+function lockButton(kind) {
+  const flying = drone.armed && !drone.onGround;
+  if (kind === 'press') {
+    const now = performance.now();
+    lockPresses = lockPresses.filter((t) => now - t < 1500);
+    lockPresses.push(now);
+    if (drone.armed && lockPresses.length >= 4) {
+      // emergency stop: in the air the drone falls
+      lockPresses = [];
+      Object.assign(drone, { armed: false, landing: false, trick: null, waitForCenter: false, throttleOut: 0 });
+      assist.reset();
+      game.autoClimb = false;
+      flash('Motors stopped', 1500);
+    } else if (!drone.armed && drone.onGround && now - lockPresses.at(-2) < 800) {
+      lockPresses = [];
+      controls.reset();
+      toggleArm();
+      flash(drone.isAcro ? 'Motors on · squeeze the trigger for thrust' : 'Motors on · hold the lock button to take off', 2500);
+    } else if (flying && !drone.isAcro) {
+      game.autoClimb = false;
+      if (drone.trick?.kind === 'drift') drone.trick = null;
+      radioAction('brake');
+    }
+  }
+  if (kind === 'hold' && drone.armed && !drone.isAcro) {
+    if (!flying) {
+      game.autoClimb = true; // to about 1.2 m, then hover
+      flash('Taking off', 1200);
+    } else if (!drone.landing) radioAction('land');
+  }
+}
+motion.onButton = (name, kind) => {
+  if (calibration) {
+    if (name === 'lock' && kind === 'tap') calibration.press();
+    return;
+  }
+  if (name === 'dial' && kind === 'hold') {
+    motion.recenter();
+    flash('Motion 3 centred', 900);
+  }
+  if (panel.classList.contains('open')) return;
+  if (name === 'photo' && kind !== 'press') radioAction(kind === 'hold' ? 'camera' : 'shutter');
+  if (isPaused()) return;
+  if (name === 'mode' && kind === 'hold') {
+    game.autoClimb = false;
+    radioAction('home');
+  }
+  if (name === 'mode' && kind === 'tap') {
+    if (returning()) radioAction('brake');
+    else radioAction(drone.mode === 'S' ? 'modeN' : 'modeS', true);
+  }
+  if (name === 'lock') lockButton(kind);
+};
+if (Motion3.supported()) {
+  navigator.usb.addEventListener('connect', () => motion.autoConnect());
+  motion.autoConnect();
+}
 
 // Average the released sticks for half a second and store the offset
 function calibrateCenter(manual = false) {
@@ -775,7 +916,7 @@ function radioAction(action, force = false, selector = false) {
     flash('Brake and hover · centre the sticks to take over', 1000);
   }
 }
-const buttonUpdate = remotePanel({ rc, settings, save, dispatch: radioAction, panel });
+const buttonUpdate = remotePanel({ rc, motion, settings, save, dispatch: radioAction, panel });
 rc.autoConnect().then((ok) => {
   if (ok) {
     rcMessage('Reconnecting automatically…');
@@ -953,6 +1094,8 @@ function isPaused() {
 }
 let wasBlocked = false;
 function readyToResume(s) {
+  // however it is held is fine: it is centred again when the game continues
+  if (motion.live) return Math.abs(s.throttle) < 0.2 && Math.abs(s.pitch) < 0.2 && Math.abs(s.roll) < 0.2;
   const linear = drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard';
   return (
     (linear ? s.throttle < -0.8 : Math.abs(s.throttle) < 0.2) &&
@@ -962,7 +1105,7 @@ function readyToResume(s) {
 function updatePause(dt) {
   if (panel.classList.contains('open')) game.pause.add('panel');
   else game.pause.delete('panel');
-  if (rc.everLive && !rc.live) game.pause.add('rc');
+  if ((rc.everLive || motion.everLive) && !remoteLive()) game.pause.add('rc');
   else game.pause.delete('rc');
   const blocked = game.pause.size > 0;
   if (blocked) game.cscTimer = 0;
@@ -1136,9 +1279,17 @@ function updateHud(cam) {
     hud.thrFill.style.height = `${drone.throttleOut * 100}%`;
   }
 
-  hud.rc.innerHTML = rc.live
+  const easy = $('easyMenu');
+  easy.hidden = !motion.trick || !motion.live || drone.isAcro;
+  if (!easy.hidden && easy.dataset.at !== motion.trick) {
+    easy.dataset.at = motion.trick;
+    easy.innerHTML = 'Easy ACRO' + EASY.map(([id, name]) => `<span class="${id === motion.trick ? 'on' : ''}">${name}</span>`).join('');
+  }
+  hud.rc.innerHTML = motion.live
+    ? `<span style="color:var(--accent)">● Motion 3 ${motion.hz} Hz</span>`
+    : rc.live
     ? `<span style="color:var(--accent)">● Remote ${rc.hz} Hz</span>`
-    : rc.everLive
+    : rc.everLive || motion.everLive
       ? `<span style="color:var(--bad)">● Remote disconnected</span>`
       : rc.connected
         ? `<span style="color:var(--warn)">● Remote: waiting for data</span>`
@@ -1177,6 +1328,7 @@ function updateHud(cam) {
   else if (game.pause.has('rc'))
     center = '⏸ Remote disconnected<small>Plug it back in to continue automatically (it will not switch to the keyboard)</small>';
   else if (game.pause.has('panel')) center = '';
+  else if (calibration) center = calibration.text;
   else if (game.pause.has('hidden')) center = '⏸ Paused<small>Return to this window to continue</small>';
   else if (game.pause.has('user')) center = '⏸ Paused<small>Press P to continue</small>';
   else if (game.countdown > 0) {
@@ -1185,7 +1337,9 @@ function updateHud(cam) {
       ? `${game.countdown.toFixed(1)}<small>Get ready</small>`
       : (drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard'
           ? 'Throttle down, other sticks centred'
-          : 'Centre the sticks') + `<small>Continues after ${COUNTDOWN} seconds</small>`;
+          : motion.live
+            ? 'Let go of the trigger and joystick'
+            : 'Centre the sticks') + `<small>Continues after ${COUNTDOWN} seconds</small>`;
   } else if (performance.now() < game.messageUntil) center = game.message;
   else if (drone.armed && drone.onGround && drone.landedTimer > 0)
     center =
@@ -1193,8 +1347,12 @@ function updateHud(cam) {
       (drone.landing ? '' : 'hold the throttle down · ') +
       (1 - drone.landedTimer).toFixed(1) +
       ' s until the motors stop</small>';
+  else if (motion.live && drone.armed && drone.onGround && !drone.isAcro && !game.autoClimb)
+    center = '<small>Hold the lock button to take off</small>';
   else if (!drone.armed && drone.onGround)
-    center = '<small>Push both sticks down and inward to start the motors (or press Space)</small>';
+    center = motion.live
+      ? '<small>Press the lock button twice to start the motors</small>'
+      : '<small>Push both sticks down and inward to start the motors (or press Space)</small>';
   else if (Math.hypot(drone.pos.x - BOUNDS.x, drone.pos.z - BOUNDS.z) > WARN_R)
     center = `<span style="color:var(--warn)">⚠ Close to the boundary, turn back</span><small>Going past ${MAX_R} m counts as a crash</small>`;
   else if (drone.pos.y > MAX_ALT - 20) center = '<span style="color:var(--warn)">⚠ Too high, please descend</span>';
@@ -1332,6 +1490,7 @@ function cameraPose() {
     fpvCam.quaternion.setFromEuler(
       cameraEuler.set(drone.tiltPitch + game.compPitch, game.camYaw, drone.tiltRoll + game.compRoll, 'YXZ'),
     );
+    if (drone.trick?.kind === 'flip') fpvCam.quaternion.multiply(turn(drone));
   }
   const vib = settings.handling.vibration * DEG * drone.throttleOut;
   if (vib) fpvCam.rotateX(vib * Math.sin(game.simTime * 157));
@@ -1523,6 +1682,18 @@ function frame(now) {
     return;
   }
   command = input.read();
+  calibrationStep();
+  if (motion.live && !drone.isAcro && !isPaused()) {
+    // the camera looks where the controller points; the dial tilts it further
+    // only before take-off and while returning or landing
+    if (drone.armed && !drone.onGround && !drone.landing && !returning()) motion.look = 0;
+    game.destination = THREE.MathUtils.clamp(pointing(motion, settings.motionSens) + motion.look, -90, 70) * DEG;
+    if (game.autoClimb) {
+      if (drone.armed && drone.pos.y - drone.rest < 1.2 && Math.abs(command.throttle) < 0.2) {
+        command = { ...command, throttle: 0.5, pitch: 0, roll: 0, yaw: 0 };
+      } else game.autoClimb = false;
+    }
+  }
   sticks = command;
   labUpdate(now, command, dt);
   buttonUpdate(now);
@@ -1580,7 +1751,7 @@ function frame(now) {
   updateHud(cam);
   updateSound();
   guide(drone, now, controls, game.simTime);
-  if (assist.phase || rc.live || capture.video || capture.recording) {
+  if (assist.phase || remoteLive() || capture.video || capture.recording) {
     hud.rc.innerHTML += '<br>' + [assist.phase, capture.label].filter(Boolean).join(' · ');
   }
   for (const flush of flushHud) flush();

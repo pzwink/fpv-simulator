@@ -1,6 +1,6 @@
 import { loadRemoteMap, actions, defaults, names, decode, RemoteButtons } from './remote-buttons.js';
 
-export function remotePanel({ rc, settings, save, dispatch, panel }) {
+export function remotePanel({ rc, motion, settings, save, dispatch, panel }) {
   const box = document.getElementById('buttonPanel');
   const $ = (id) => document.getElementById(id);
   const serial = new RemoteButtons(),
@@ -117,6 +117,7 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
     const pad =
       !rc.live &&
       !rc.everLive &&
+      !motion.everLive &&
       Array.from(navigator.getGamepads?.() || []).find((p) => p && p.buttons.length && p.axes.length >= 4);
     const key = pad ? pad.id + '-' + pad.buttons.length : '';
     if (key !== lastPad) {

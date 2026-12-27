@@ -351,3 +351,11 @@ body.driving.nohud #djiBottom { display: none !important; }
 #driveHud .brake u { background: var(--bad); }
 #driveHud #dWarn { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 20px; font-weight: 700; color: var(--warn); }
 body.driving #duoNote { top: 14px; }
+/* RC Motion 3 calibration: nothing may cover the instructions */
+body.calibrating #center { z-index: 8; background: #0d1b29; }
+body.calibrating :is(#task, #groundInfo, #orientation, #pointer) { visibility: hidden; }
+/* Easy ACRO move list */
+#easyMenu { left: 16px; top: 40%; transform: translateY(-50%); font-size: 13px; padding: 10px; border-radius: 10px; background: rgba(13, 27, 41, 0.8); z-index: 4; }
+#easyMenu[hidden], body.calibrating #easyMenu { display: none; }
+#easyMenu span { display: block; margin-top: 6px; padding: 4px 10px; border-radius: 8px; opacity: 0.75; }
+#easyMenu span.on { text-shadow: none; background: var(--accent); color: #0d1b29; font-weight: 700; opacity: 1; }
