@@ -1,8 +1,8 @@
 // A leafy residential neighbourhood in Ohio at full size, on its real ground.
 // Streets, drives and house outlines come from OpenStreetMap; roof shapes,
-// trees, parked cars and overhead lines from public laser scans
-// (art/neighborhood.py). Walls, colours, windows and porches are modelled
-// freely, in the manner of houses of the 1910s to 1930s.
+// chimneys, trees, parked cars and overhead lines from public laser scans; wall
+// materials and roof colours from public records (art/neighborhood.py). Paint,
+// windows, doors and porches are modelled freely, in the manner of the 1920s.
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
 import { BOUNDS, FIELD, groundAt, hood } from './place.js';
@@ -18,8 +18,8 @@ const WHITE = [0.66, 0.655, 0.63];
 
 // ---------- one wing of a house: a rectangle with a roof ----------
 // u runs along the house, v across; heights are metres above its own ground.
-export function wing([kind, x, z, a, b, lo, hi, off], yaw) {
-  return { kind, x: x / 10, z: z / 10, a: a / 10, b: b / 10, lo: lo / 10, hi: hi / 10, off: off / 100, c: Math.cos(yaw), s: Math.sin(yaw) };
+export function wing([kind, x, z, a, b, lo, hi, off, tone = -1], yaw) {
+  return { kind, x: x / 10, z: z / 10, a: a / 10, b: b / 10, lo: lo / 10, hi: hi / 10, off: off / 100, tone, c: Math.cos(yaw), s: Math.sin(yaw) };
 }
 const barn = (t) => (t < 0.32 ? (t / 0.32) * 0.62 : 0.62 + ((t - 0.32) / 0.68) * 0.38);
 export function roofAt(w, u, v) {
@@ -108,7 +108,26 @@ function openings() {
     }
   });
 }
+
+// the football field: u across it, v down it, metres from its middle
+const onField = (u, v) => [u * 0.998 - v * 0.062, u * 0.062 + v * 0.998];
+const TURF = [[-31, -57.5], [32, -57.5], [32, 57.5], [-31, 57.5]];
+const TRACK = [32.7, 39.3]; // radius of the bends, inner and outer edge
+const STRAIGHT = 47.9; // half the length of the straights
+// what stands round it, measured in the scan
+const STANDS = [
+  [-48.6, -2.9, 40, 12, 0.55, 0.32, -1, 0],
+  [42.6, 2.3, 33, 6, 0.1, 0.26, 1, 0],
+  [43.8, -22, 10, 5, 0.1, 0.26, 1, 0],
+  [5, -74, 18, 8, 0.1, 0.26, 0, -1],
+];
+const PRESS = [-55.7, -2.9, 3.4, 13, 5.2, 8.7]; // x, z, width, length, floor, roof
+const MASTS = [[-42, -35, 29.5], [-50, 31.6, 31], [43.8, -32.5, 27], [39.8, 34, 24.5]];
+const BOARD = [1.5, -100.7, 8, 2.6, 6.2]; // x, z, width, lower and upper edge
 const CELLS = { window: [0, 0.5], door: [0, 0], garage: [0.5, 0] }; // left, bottom
+
+// a roof colour as seen from the air, in the light of the simulator
+const seen = (tone) => [tone >> 16, (tone >> 8) & 255, tone & 255].map((q) => Math.max(0.018, (q / 255) ** 2.2 * 0.62));
 
 export class NeighborhoodWorld extends CampusWorld {
   _build() {
@@ -125,6 +144,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this._materials();
     this._ground();
     this._houses();
+    this._stadium();
     this._pools();
     this._railway();
     this._lines();
@@ -192,6 +212,8 @@ export class NeighborhoodWorld extends CampusWorld {
     this.open = lambert('#ffffff', 'plain', { map: openings(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.line = lambert('#ffffff', 'asphalt', { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     this.line.userData.flat = true;
+    this.paint = lambert('#ffffff', 'plain', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    this.paint.userData.flat = true;
   }
 
   // ---------- ground: real heights, and one map that says what lies where ----------
@@ -204,7 +226,7 @@ export class NeighborhoodWorld extends CampusWorld {
     h.needsUpdate = true;
     shared.uHigh.value = h;
 
-    const size = 3072;
+    const size = 4096;
     const k = size / FIELD;
     const c = document.createElement('canvas');
     c.width = c.height = size;
@@ -238,10 +260,16 @@ export class NeighborhoodWorld extends CampusWorld {
         else stroke(v, w / 10, wanted === 'walk' || (wanted === 'drive' && chance(v[0], v[1]) < 0.62) ? '#000' : '#f00');
       }
     for (const [kind, w, v] of hood.roads) if (kind === 'main' || kind === 'road') stroke(v, w / 10, '#f00');
+    g.save(); // the running track and what lies inside it
+    g.transform(0.998, 0.062, -0.062, 0.998, 0, 0);
     g.fillStyle = '#f00';
     g.beginPath();
-    g.arc(0, 0, 9, 0, 7); // the car park round the pad
+    g.arc(0.6, STRAIGHT, TRACK[1], 0, Math.PI);
+    g.arc(0.6, -STRAIGHT, TRACK[1], Math.PI, 0);
     g.fill();
+    g.fillRect(0.6 - TRACK[1], -76, TRACK[1] - TRACK[0], 138);
+    g.restore();
+    fill(TURF.flatMap(([u, v]) => onField(u, v).map((q) => q * 10)), '#f0f');
     const t = new THREE.CanvasTexture(c);
     t.flipY = false;
     t.anisotropy = 8;
@@ -342,7 +370,7 @@ export class NeighborhoodWorld extends CampusWorld {
       const big = a * b > 60;
       const e = big ? 0 : 0.2;
       const c = [P(-a - e, -b - e, hi), P(a + e, -b - e, hi), P(a + e, b + e, hi), P(-a - e, b + e, hi)];
-      up(big ? this.stone : this.shingle, ...c, big ? [0.5, 0.5, 0.48] : color);
+      up(big ? this.stone : this.shingle, ...c, color);
       c.forEach((p, i) => board(p, c[(i + 1) % 4], big ? 0.45 : 0.22));
       return;
     }
@@ -414,20 +442,21 @@ export class NeighborhoodWorld extends CampusWorld {
     const paints = [[0.62, 0.61, 0.57], [0.62, 0.61, 0.57], [0.55, 0.5, 0.38], [0.3, 0.33, 0.35], [0.2, 0.27, 0.32], [0.3, 0.34, 0.25], [0.47, 0.42, 0.33], [0.55, 0.47, 0.26], [0.38, 0.37, 0.35], [0.25, 0.1, 0.075]];
     const bricks = [[1.15, 1.0, 0.95], [0.95, 0.85, 0.85], [1.35, 1.35, 1.25], [0.8, 0.68, 0.66]];
     const roofs = [[0.075, 0.074, 0.076], [0.1, 0.097, 0.094], [0.055, 0.056, 0.06], [0.105, 0.083, 0.066], [0.085, 0.066, 0.055], [0.13, 0.125, 0.115]];
-    for (const [i, [type, yaw4, face, base10, foot10, list]] of hood.buildings.entries()) {
+    for (const [i, [type, yaw4, face, base10, foot10, list, tone, wall, stacks, kin]] of hood.buildings.entries()) {
       const yaw = yaw4 / 1e4;
       const base = base10 / 10;
       const foot = foot10 / 10 - 0.5;
       const wings = list.map((q) => wing(q, yaw));
-      const luck = (k) => chance(i, k);
+      const luck = (k) => chance(kin, k); // attached houses match
       const pick = (from, k) => from[Math.floor(luck(k) * from.length)];
       const v = 0.88 + 0.24 * luck(3);
-      const look = type === 'big' ? 'brick' : type === 'house' ? (luck(1) < 0.36 ? 'brick' : luck(1) < 0.46 ? 'stucco' : luck(1) < 0.6 ? 'mixed' : 'siding') : luck(1) < 0.12 ? 'brick' : 'siding';
+      const known = wall > 10 ? 'mixed' : [null, 'siding', 'brick', 'stucco', 'stone'][wall];
+      const look = known ?? (type === 'big' ? 'brick' : type === 'house' ? (luck(1) < 0.36 ? 'brick' : luck(1) < 0.46 ? 'stucco' : luck(1) < 0.6 ? 'mixed' : 'siding') : luck(1) < 0.12 ? 'brick' : 'siding');
       const paint = (look === 'stucco' ? [0.56, 0.51, 0.42] : pick(paints, 2)).map((q) => q * v);
-      const mat = look === 'brick' ? this.brick : look === 'stucco' ? this.stucco : this.siding;
-      const color = look === 'brick' ? pick(bricks, 4).map((q) => q * v) : paint;
-      const lower = look === 'mixed' ? { mat: this.brick, color: pick(bricks, 5), y: 3 } : null;
-      const top = pick(roofs, 6).map((q) => q * (0.85 + 0.3 * luck(7)));
+      const mat = look === 'brick' || look === 'stone' ? this.brick : look === 'stucco' ? this.stucco : this.siding;
+      const color = look === 'brick' ? pick(bricks, 4).map((q) => q * v) : look === 'stone' ? [1.05 * v, 1.25 * v, 1.3 * v] : paint;
+      const lower = look === 'mixed' ? { mat: this.brick, color: pick(bricks, 5), y: wall > 10 ? Math.max(1, (wings[0].lo * (wall - 10)) / 6 + 0.3) : 3 } : null; // so much of the wall is brick
+      const top = tone < 0 ? pick(roofs, 6).map((q) => q * (0.85 + 0.3 * luck(7))) : seen(tone);
       const main = wings[0];
       const n = [[1, 0], [0, 1], [-1, 0], [0, -1]][face];
       const span = face % 2 ? main.a : main.b; // half the width of the front
@@ -448,7 +477,7 @@ export class NeighborhoodWorld extends CampusWorld {
         if (cu * n[0] + cv * n[1] + (face % 2 ? w.b : w.a) > deep + 1 && w.hi < 5.2) doorAt = face % 2 ? cu : cv;
       }
       for (const w of wings) {
-        this._roof(w, base, top);
+        this._roof(w, base, w.tone < 0 ? top : seen(w.tone));
         const [cu, cv] = local(main, w.x, w.z);
         const ahead = cu * n[0] + cv * n[1]; // how far this wing lies towards the street
         const thick = face % 2 ? w.b : w.a;
@@ -493,7 +522,7 @@ export class NeighborhoodWorld extends CampusWorld {
           }
           // solid: the house behind, and the roof over the porch
           this._solidWing(w, room, base, foot);
-          const under = base + Math.max(2, eave - 0.3);
+          const under = base + Math.max(2, Math.min(eave, w.lo) - 0.3); // no hollow attic behind a gable
           this._solidWing(w, [-w.a, w.a, -w.b, w.b], base, under);
         } else this._solidWing(w, room, base, foot);
         if (!(openFront && w !== main && openFront > thick * 2 - 0.6)) this._walls(w, base, foot, room, mat, color, lower);
@@ -522,8 +551,10 @@ export class NeighborhoodWorld extends CampusWorld {
           const bays = Math.max(1, Math.round(l / (type === 'big' ? 3.4 : front ? 2.7 : 3.1)));
           const step = l / bays;
           const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - from) / step)));
+          let seen = 0;
+          const lift = garage ? 0.75 : Math.max(0.1, Math.min(0.75, w.lo - 2.2)); // ground floor above the lawn
           for (let f = 0; f < 30; f++) {
-            const y = 0.75 + f * high + 0.55;
+            const y = lift + f * high + 0.55;
             let any = false;
             for (let j = 0; j < bays; j++) {
               const m = from + (j + 0.5) * step;
@@ -532,9 +563,10 @@ export class NeighborhoodWorld extends CampusWorld {
               const door = front && w === main && f === 0 && j === middle;
               if (!clear(m, y) && !(door && porch) && !(front && porch && f === 0 && w === main)) continue;
               if (door) {
-                this._picture(w, base, side, plane, m, 0.45, 1.15, 2.2, 'door', luck(10) < 0.5 ? 0 : 1);
+                this._picture(w, base, side, plane, m, Math.min(0.45, lift), 1.15, Math.min(2.2, w.lo - 0.1 - Math.min(0.45, lift)), 'door', luck(10) < 0.5 ? 0 : 1);
                 continue;
               }
+              seen++;
               if (type === 'house' && !front && chance(i * 7 + j, side, f) < 0.2) continue;
               const wide = type === 'big' ? 1.9 : front && f === 0 ? 1.5 : 0.98;
               this._picture(w, base, side, plane, m, y, wide, 1.5, 'window', Math.floor(chance(i + j * 3, f + side * 5) * 4));
@@ -546,6 +578,8 @@ export class NeighborhoodWorld extends CampusWorld {
           const peak = roofAt(w, ...at(m));
           const eave = Math.min(roofAt(w, ...at(from)), roofAt(w, ...at(to)));
           const y = Math.max(eave + 0.35, 0.75 + Math.round(eave / high) * high + 0.2);
+          // the window of a dormer, just above the big roof
+          if (!seen && w !== main && type === 'house' && l < 7 && clear(m, eave - 1.15) && clear(m, eave - 0.5)) this._picture(w, base, side, plane, m, eave - 1.2, Math.min(1.7, l * 0.62), 1, 'window', 1);
           if (peak - eave > 1.9 && y + 1.3 < peak - 0.5 && clear(m, y)) this._picture(w, base, side, plane, m, y, 0.8, 1.15, 'window', 1);
         }
       }
@@ -566,17 +600,186 @@ export class NeighborhoodWorld extends CampusWorld {
         const [x, z] = world(main, ...frontAt(m, deep + (porch ? 3 : 0.9)));
         if (!wings.some((w) => ((p) => Math.abs(p[0]) < w.a + 0.3 && Math.abs(p[1]) < w.b + 0.3)(local(w, x, z)))) this.nature.shrub(x, z, 0.8 + 0.5 * chance(i, k, 15), chance(i, k, 16));
       }
-      // a brick chimney, inside one end or outside the wall
-      if (luck(11) < 0.62) {
-        const lengthwise = main.kind === ALONG || main.kind === BARN || (main.kind === HIP && main.a > main.b);
-        const e = luck(12) < 0.5 ? -1 : 1;
-        const u = lengthwise ? e * (main.a - 0.5) : (main.off || 0) * main.a + 0.4;
-        const q = lengthwise ? (main.off || 0) * main.b + 0.4 : e * (main.b - 0.5);
-        const [x, z] = world(main, u, q);
-        const y = roofAt(main, u, q);
-        this._block(this.brick, x, base + y - 0.8, z, 0.65, main.hi - y + 1.7, 0.9, [0.9, 0.8, 0.78], -yaw);
-        this.shell.box(this.stone, x, base + main.hi + 0.95, z, 0.78, 0.12, 1.03, [0.4, 0.39, 0.37], -yaw);
+      // brick chimneys, where the scan found them
+      for (const [x10, z10, a10, b10, y10] of stacks) {
+        const [x, z] = [x10 / 10, z10 / 10];
+        const y = wings.reduce((m, w) => ((p) => (Math.abs(p[0]) < w.a && Math.abs(p[1]) < w.b ? Math.max(m, roofAt(w, ...p)) : m))(local(w, x, z)), 0);
+        this._block(type === 'big' ? this.metal : this.brick, x, base + y - 0.8, z, a10 / 10, y10 / 10 - y + 0.8, b10 / 10, type === 'big' ? [0.4, 0.41, 0.42] : [0.9, 0.8, 0.78], -yaw);
+        if (type === 'big') continue; // a machine, not a chimney
+        this.shell.box(this.stone, x, base + y10 / 10 + 0.05, z, a10 / 10 + 0.13, 0.12, b10 / 10 + 0.13, [0.4, 0.39, 0.37], -yaw);
       }
+    }
+  }
+
+  // ---------- the school's football field, running track and stands ----------
+  _stadium() {
+    const { shell } = this;
+    const yaw = -0.062;
+    const level = (x, z) => groundAt(x, z);
+    const navy = [0.008, 0.02, 0.055];
+    const chalk = [0.62, 0.62, 0.6];
+    // a strip on the ground from one place to another
+    const strip = (a, b, w, color, up = 0.045) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [ox, oz] = [((b[1] - a[1]) / l) * (w / 2), (-(b[0] - a[0]) / l) * (w / 2)];
+      const at = ([x, z], s) => [x + ox * s, level(x, z) + up, z + oz * s];
+      shell.quad(this.line, at(a, 1), at(a, -1), at(b, -1), at(b, 1), color);
+    };
+    const mark = (u0, v0, u1, v1, w, color = chalk, up) => {
+      const n = Math.ceil(Math.hypot(u1 - u0, v1 - v0) / 8); // short pieces follow the ground
+      for (let k = 0; k < n; k++) strip(onField(u0 + ((u1 - u0) * k) / n, v0 + ((v1 - v0) * k) / n), onField(u0 + ((u1 - u0) * (k + 1)) / n, v0 + ((v1 - v0) * (k + 1)) / n), w, color, up);
+    };
+    // a painted field from u0 to u1, so deep, round v
+    const paint = (u0, v, u1, deep) => {
+      const at = (u, d) => ((p) => [p[0], level(...p) + 0.03, p[1]])(onField(u, v + d));
+      shell.quad(this.paint, at(u0, deep / 2), at(u1, deep / 2), at(u1, -deep / 2), at(u0, -deep / 2), navy);
+    };
+    const YARD = 0.9144;
+    const half = 24.38;
+    for (const e of [-1, 1]) {
+      for (let q = -half; q < half - 0.1; q += half / 4) paint(q, e * 50.3, q + half / 4, 9.1);
+      for (let v = -20; v < 20; v += 5) paint(e * 25.6 - 0.9, v + 2.5, e * 25.6 + 0.9, 5);
+      mark(-half, e * 60 * YARD, half, e * 60 * YARD, 0.12);
+      mark(e * half, -60 * YARD, e * half, 60 * YARD, 0.12);
+    }
+    for (let y = -50; y <= 50; y++) {
+      const v = y * YARD;
+      if (y % 5 === 0) mark(-half, v, half, v, 0.1);
+      else for (const u of [-half + 0.6, -8.13, 8.13, half - 0.6]) mark(u - 0.3, v, u + 0.3, v, 0.1);
+    }
+    // the yards in figures, to be read from the side lines
+    const digits = lambert('#ffffff', 'plain', {
+      polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10, transparent: true, alphaTest: 0.4,
+      map: canvas(1280, 128, (g) => {
+        g.clearRect(0, 0, 1280, 128);
+        g.fillStyle = '#ccccc6';
+        g.font = 'bold 128px Georgia, serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        for (let k = 1; k <= 5; k++) g.fillText(`${k} 0`, k * 256 - 128, 70);
+      }),
+    });
+    digits.userData.flat = true;
+    for (let k = -4; k <= 4; k++)
+      for (const e of [-1, 1]) {
+        const n = 4 - Math.abs(k);
+        const v = k * 10 * YARD;
+        const at = (a, b) => {
+          const [x, z] = onField(e * (half - 7.4 - b), v - e * a);
+          return [x, level(x, z) + 0.05, z];
+        };
+        shell.quad(digits, at(-2, -0.95), at(2, -0.95), at(2, 0.95), at(-2, 0.95), [1, 1, 1], [n / 5, 0, (n + 1) / 5, 0, (n + 1) / 5, 1, n / 5, 1]);
+      }
+    // six lanes round the field: two straights and two half circles, 400 m
+    const N = 48;
+    const oval = (r) => Array.from({ length: 2 * N + 2 }, (_, k) => {
+      const south = k <= N;
+      const a = (south ? k : k - N - 1) * (Math.PI / N) + (south ? 0 : Math.PI);
+      return onField(0.6 + Math.cos(a) * r, (south ? 1 : -1) * STRAIGHT + Math.sin(a) * r);
+    });
+    const area = (a, b, color) => {
+      const at = ([x, z]) => [x, level(x, z) + 0.02, z];
+      a.forEach((p, k) => shell.quad(this.paint, at(p), at(a[(k + 1) % a.length]), at(b[(k + 1) % a.length]), at(b[k]), color));
+    };
+    const tar = [0.016, 0.018, 0.024];
+    area(oval(TRACK[0]), oval(TRACK[1]), tar);
+    for (const e of [-1, 1]) for (let q = -1; q <= 1; q += 0.25) for (let v = 57.5; v < STRAIGHT + TRACK[0]; v += 4) {
+      // the half moons behind the end zones
+      const reach = (d) => Math.sqrt(Math.max(0, TRACK[0] ** 2 - Math.max(0, d - STRAIGHT) ** 2));
+      if (q === 1) continue;
+      const [v1, a, b] = [Math.min(v + 4, STRAIGHT + TRACK[0]), reach(v), reach(Math.min(v + 4, STRAIGHT + TRACK[0]))];
+      const at = (u, d) => ((p) => [p[0], level(...p) + 0.02, p[1]])(onField(0.6 + u, e * d));
+      const p = [at(q * a, v), at((q + 0.25) * a, v), at((q + 0.25) * b, v1), at(q * b, v1)];
+      shell.quad(this.paint, ...(e > 0 ? p.reverse() : p), tar);
+    }
+    // the sprint straight runs on at both ends
+    const west = 0.6 - (TRACK[0] + TRACK[1]) / 2;
+    mark(west, -76, west, -STRAIGHT, TRACK[1] - TRACK[0], tar, 0.02);
+    mark(west, STRAIGHT, west, 62, TRACK[1] - TRACK[0], tar, 0.02);
+    for (let lane = 0; lane <= 6; lane++) {
+      const r = TRACK[0] + 0.1 + lane * 1.07;
+      const ring = oval(r);
+      ring.forEach((p, k) => strip(p, ring[(k + 1) % ring.length], 0.06, chalk));
+      mark(0.6 - r, -76, 0.6 - r, -STRAIGHT, 0.06);
+      mark(0.6 - r, STRAIGHT, 0.6 - r, 62, 0.06);
+    }
+    // goal posts
+    const gold = [0.62, 0.47, 0.03];
+    const post = (pts, r, color, mat = this.trim) => shell.tube(mat, pts, r, color, 8);
+    for (const e of [-1, 1]) {
+      const at = (u, v, y) => {
+        const [x, z] = onField(u, e * v);
+        return [x, level(x, z) + y, z];
+      };
+      post([at(0, 56.9, 0), at(0, 56.9, 2.6), at(0, 56.4, 3), at(0, 54.9, 3.05)], 0.08, gold);
+      post([at(-3.56, 54.9, 3.05), at(3.56, 54.9, 3.05)], 0.06, gold);
+      this.solidRound(...onField(0, e * 56.9), 0.12, level(...onField(0, e * 56.9)), 3);
+      for (const u of [-3.56, 3.56]) {
+        post([at(u, 54.9, 3.05), at(u, 54.9, 9.1)], 0.045, gold);
+        const [x, z] = onField(u, e * 54.9);
+        this.solidRound(x, z, 0.08, level(x, z) + 3, level(x, z) + 9.1);
+      }
+      for (let k = 0; k < 6; k++) {
+        const [x, z] = onField(-3.56 + (k + 0.5) * 1.187, e * 54.9);
+        this.solidRound(x, z, 0.5, level(x, z) + 2.98, level(x, z) + 3.12);
+      }
+    }
+    // stands of bare aluminium: [middle x, z, width of a row, rows, lowest, step up, which way they climb]
+    const alu = [0.5, 0.51, 0.52];
+    for (const [cx, cz, wide, rows, low, up, dx, dz] of STANDS) {
+      for (let k = 0; k < rows; k++) {
+        const d = (k - (rows - 1) / 2) * 0.76;
+        const [x, z] = [cx + dx * d, cz + dz * d];
+        const y = level(cx, cz);
+        const h = low + k * up;
+        const size = (deep, len) => (dx ? [deep, len] : [len, deep]);
+        const [w, l] = size(0.3, wide);
+        shell.box(this.metal, x, y + h + 0.42, z, w, 0.05, l, alu, yaw); // seat
+        const [w2, l2] = size(0.5, wide);
+        shell.box(this.metal, x - dx * 0.38, y + h, z - dz * 0.38, w2, 0.05, l2, alu.map((q) => q * 0.8), yaw); // foot board
+        for (let q = -wide / 2 + 0.4; q <= wide / 2; q += 2.4) {
+          const [px, pz] = dx ? [x - 0.062 * q, z + q] : [x + q, z + 0.062 * q];
+          shell.box(this.metal, px, y + h / 2, pz, 0.07, h, 0.07, alu.map((v) => v * 0.6), yaw);
+        }
+        const [hw, hl] = size(0.76, wide).map((q) => q / 2);
+        this.solidPoly([[x - hw, z - hl], [x + hw, z - hl], [x + hw, z + hl], [x - hw, z + hl]], [], y, y + h + 0.45);
+      }
+      // rail behind the last row
+      const d = ((rows + 0.4) / 2) * 0.76;
+      const y = level(cx, cz) + low + rows * up;
+      const end = (s) => (dx ? [cx + dx * d - 0.062 * s, cz + s] : [cx + s, cz + dz * d + 0.062 * s]);
+      for (const r of [0.5, 1]) post([[...end(-wide / 2)], [...end(wide / 2)]].map(([x, z]) => [x, y + r, z]), 0.03, alu, this.metal);
+    }
+    // the box for the announcers above the main stand
+    const [bx, bz, bw, bl, b0, b1] = PRESS;
+    const by = level(bx, bz);
+    this._block(this.metal, bx, by + b0, bz, bw, b1 - b0, bl, [0.03, 0.04, 0.09], yaw);
+    for (let k = 0; k < 5; k++) shell.box(this.trim, bx + bw / 2 + 0.02 - 0.062 * (k - 2) * (bl / 5), by + b1 - 1.1, bz + (k - 2) * (bl / 5), 0.04, 0.9, bl / 5 - 0.35, [0.06, 0.08, 0.1], yaw);
+    for (const s of [-1, 0, 1]) shell.box(this.metal, bx, by + b0 / 2, bz + (s * bl) / 2.3, 0.2, b0, 0.2, alu.map((v) => v * 0.5), yaw);
+    // floodlights
+    for (const [x, z, h] of MASTS) {
+      const y = level(x, z);
+      shell.turned(this.metal, x, z, [[y - 0.3, 0.3], [y + h, 0.14], [y + h + 0.02, 0]], [0.3, 0.31, 0.32], 10);
+      this.solidRound(x, z, 0.3, y, y + h);
+      const turn = Math.atan2(-z, x); // towards the middle of the field
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      for (const [r, n] of [[0, 5], [1.2, 5], [2.4, 4]]) {
+        shell.box(this.metal, x, y + h - r, z, 0.12, 0.12, n * 0.95, [0.25, 0.25, 0.26], turn);
+        for (let k = 0; k < n; k++) {
+          const o = (k - (n - 1) / 2) * 0.95;
+          const [lx, lz] = [x - c * 0.3 + s * o, z + s * 0.3 + c * o];
+          shell.box(this.trim, lx, y + h - r + 0.05, lz, 0.4, 0.55, 0.6, [0.55, 0.56, 0.57], turn);
+        }
+      }
+      this._block(this.metal, x, y + h - 2.8, z, 0.7, 3.2, 4.7, [0, 0, 0], turn);
+    }
+    // scoreboard
+    {
+      const [x, z, w, y0, y1] = BOARD;
+      const y = level(x, z);
+      for (const e of [-1, 1]) this._block(this.metal, x + (e * w) / 3, y - 0.3, z, 0.3, y1 + 0.3, 0.3, [0.1, 0.1, 0.11], yaw);
+      this._block(this.metal, x, y + y0, z + 0.25, w, y1 - y0, 0.3, navy, yaw);
+      for (const [u, h, a, b] of [[-w * 0.3, 0.55, 1.4, 0.8], [w * 0.3, 0.55, 1.4, 0.8], [0, 0.62, 2, 0.7], [-w * 0.18, 0.22, 0.8, 0.5], [w * 0.18, 0.22, 0.8, 0.5]]) shell.box(this.trim, x + u, y + y0 + (y1 - y0) * h, z + 0.42, a, b, 0.05, [0.01, 0.01, 0.01], yaw);
     }
   }
   _solidWing(w, [u0, u1, v0, v1], base, y0) {

@@ -270,7 +270,8 @@ export class Shell {
   }
   quad(mat, a, b, c, d, color = [1, 1, 1], uv = null) {
     const o = this._open(mat, a);
-    const n = this._normal(a, b, c);
+    let n = this._normal(a, b, c);
+    if (!n[0] && !n[1] && !n[2]) n = this._normal(a, c, d); // two corners coincide, as on a pointed roof
     [a, b, c, d].forEach((p, i) => this._point(o, p, n, color, uv ? uv.slice(i * 2, i * 2 + 2) : [0, 0]));
     const k = o.pos.length / 3 - 4;
     o.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);

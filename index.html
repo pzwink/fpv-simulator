@@ -154,7 +154,7 @@
 #captures {max-height:160px;overflow:auto}
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0f1418; color: #e8eef2; font: 500 17px/1.4 system-ui, sans-serif; }
 </style>
-<link rel="stylesheet" href="flight.css?v=20261227-mn1">
+<link rel="stylesheet" href="flight.css?v=20261227-mn2">
 </head>
 <body>
   <!-- Safari notice: shown only in Safari (no Web Serial, so the RC-N3 cannot connect) -->
@@ -367,7 +367,7 @@
       <div class="slider"><input type="range" id="fov" min="35" max="150" step="1"><span class="val mono" id="fovV"></span></div>
     </div>
     <details class="group fold"><summary>Data sources</summary>
-      <div class="note">Circuit centre line: f1-circuits (MIT, © Tomislav Bacinger). Terrain heights: NASA SRTM (AWS Terrain Tiles). Campus building outlines, roads, ponds and tree positions, and the Ohio neighbourhood’s streets and outlines: © OpenStreetMap contributors (ODbL). Neighbourhood relief, roof shapes and trees: USGS 3D Elevation Program. Materials and sky: Poly Haven (CC0). Grandstands, building fronts, trees and the city are original designs. Not an official product.</div>
+      <div class="note">Circuit centre line: f1-circuits (MIT, © Tomislav Bacinger). Terrain heights: NASA SRTM (AWS Terrain Tiles). Campus building outlines, roads, ponds and tree positions, and the Ohio neighbourhood’s streets and outlines: © OpenStreetMap contributors (ODbL). Neighbourhood relief, roof shapes and trees: USGS 3D Elevation Program; wall materials and roof colours: public Ohio records. Materials and sky: Poly Haven (CC0). Grandstands, building fronts, trees and the city are original designs. Not an official product.</div>
     </details>
   </section>
 
@@ -437,7 +437,7 @@
 </div>
 <script>
   // Use one revision across the local module graph, including nested imports.
-  const revision = '20261227-mn1';
+  const revision = '20261227-mn2';
   const modules = 'airframe airframe-fpv bench campus capture craft controls display driver duo link foliage gateguide handling history input kit lab landscape main merge minimap missions motion3 neighborhood observer physics pipeline quality racetrack circuit place rc remote-buttons remote-panel scenery sim-return surfaces trail tricks venues world'.split(' ');
   const map = document.createElement('script');
   map.type = 'importmap';

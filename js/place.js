@@ -20,11 +20,11 @@ export const NTU = PLACE === 'ntu';
 export const OHIO = PLACE === 'ohio';
 export const WIDE = F1 || NTU || OHIO; // more than a kilometre across
 // circle the pilot has to stay in, and the square covered by the baked map
-export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : OHIO ? { x: 305, z: 182, r: 440 } : { x: 0, z: 0, r: 250 };
-export const FIELD = F1 ? 1240 : NTU ? 1560 : OHIO ? 1040 : 520;
+export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : OHIO ? { x: -292, z: 349, r: 630 } : { x: 0, z: 0, r: 250 };
+export const FIELD = F1 ? 1240 : NTU ? 1560 : OHIO ? 1360 : 520;
 // which way the drone looks on the pad (0 = north, + = left): on the campus
-// west, down Royal Palm Boulevard; in the neighbourhood towards its middle
-export const START_YAW = NTU ? Math.PI / 2 : OHIO ? -2 : 0;
+// west, down Royal Palm Boulevard; in the neighbourhood down the football field
+export const START_YAW = NTU ? Math.PI / 2 : OHIO ? 3.08 : 0;
 
 // the campus map (art/campus.py)
 export const campus = {};

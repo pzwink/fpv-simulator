@@ -97,7 +97,7 @@ vec3 planAt(vec2 p){ vec2 u = fieldUv(p); return u.x < 0. || u.y < 0. || u.x > 1
 float cityAt(vec2 p){ return 1. - smoothstep(.55, .85, planAt(p).g); }`
       : OHIO
         ? `uniform sampler2D uPlan, uHigh;
-float groundAt(vec2 p){ return texture2D(uHigh, ((p - vec2(${n2(BOUNDS.x)}, ${n2(BOUNDS.z)})) / 4. + 130.5) / 261.).r; }
+float groundAt(vec2 p){ return texture2D(uHigh, ((p - vec2(${n2(BOUNDS.x)}, ${n2(BOUNDS.z)})) / 4. + 170.5) / 341.).r; }
 vec3 planAt(vec2 p){ vec2 u = fieldUv(p); return u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ? vec3(0., 1., 0.) : texture2D(uPlan, u).rgb; }
 float cityAt(vec2 p){ return 1. - smoothstep(.55, .85, planAt(p).g); }`
       : 'float groundAt(vec2 p){ return 0.; } float cityAt(vec2 p){ return 0.; }'
@@ -293,7 +293,7 @@ const KIND = {
     vec3 pave = vec3(.275,.262,.236) * (.74 + .22 * b.r + .14 * c.g + .14 * tone * (1. - smoothstep(.05, .4, fw))) * (1. - .5 * joint);
     vec3 tar = vec3(.092,.095,.099) * (.72 + .36 * big.r + .16 * c.g + .16 * d.b);
     vec3 stones = vec3(.150,.138,.122) * (.55 + .5 * c.g + .6 * d.b);
-    vec3 court = vec3(.045,.120,.100) * (.8 + .2 * c.g);
+    vec3 court = vec3(.036,.092,.042) * (.8 + .2 * c.g);
     vec3 firm = mix(mix(pave, tar, plan.r), mix(stones, court, plan.r), plan.b);
     diffuseColor.rgb = mix(firm, diffuseColor.rgb, lawn);`
           : ''

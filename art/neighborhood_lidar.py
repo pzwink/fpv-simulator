@@ -3,15 +3,16 @@
 Turns laser scan tiles (USGS 3D Elevation Program, public domain, *.laz) into
 grids of half a metre: ground, height of whatever stands on it, and the points
 themselves. lat, lon: where the launch pad lies; x runs east, z south.
-Needs numpy, laspy, lazrs. Next step: neighborhood.py
+Needs numpy, scipy, laspy, lazrs. Next step: neighborhood.py
 """
 import glob, math, sys
 import concurrent.futures as cf
 import numpy as np
 import laspy
+from scipy import ndimage
 
 src, out, LA, LO = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])
-X0, X1, Z0, Z1, C = -220, 840, -360, 720, .5  # the square looked at, metres from the pad
+X0, X1, Z0, Z1, C = -1000, 410, -355, 1055, .5  # the square looked at, metres from the pad
 R = 6378137
 MX, MY = R * math.radians(LO), R * math.log(math.tan(math.pi / 4 + math.radians(LA) / 2))
 SX = 111320 * math.cos(math.radians(LA)) / (R * math.pi / 180)
@@ -45,7 +46,16 @@ def fill(s, w):
     return np.where(V > 0, v, u)[:s.shape[0], :s.shape[1]]
 g = p[(c == 2) | (c == 9) | (c == 20)]
 k = cell(g)
-ground = fill(np.bincount(k, g[:, 1], W * D).reshape(D, W), np.bincount(k, minlength=W * D).reshape(D, W).astype(float))
+def level(g, k): return fill(np.bincount(k, g[:, 1], W * D).reshape(D, W), np.bincount(k, minlength=W * D).reshape(D, W).astype(float))
+ground = level(g, k)
+# some low roofs are filed as ground: lumps of a house's size that stand out
+# from the lie of the land around them
+s = ground[2::4, 2::4]; lump = s - ndimage.median_filter(s, 13); lump = np.kron(ndimage.binary_dilation(lump > 1.1), np.ones((4, 4), bool))
+lump = np.pad(lump, ((0, max(0, D - lump.shape[0])), (0, max(0, W - lump.shape[1]))))[:D, :W]
+land = ndimage.median_filter(s, 13); land = ndimage.zoom(land, 4, order=1, mode='nearest', grid_mode=True)[:D, :W]
+wrong = lump.ravel()[k] & (g[:, 1] > land.ravel()[k] + .7)
+print('roofs filed as ground:', wrong.sum(), 'points')
+ground = level(g[~wrong], k[~wrong])
 k = cell(p)
 up = p[:, 1] - ground.ravel()[k]
 m = (up > -1) & (up < 110)
@@ -54,5 +64,5 @@ np.maximum.at(top, k[m], up[m])
 m &= up > 1
 hits = lambda q: np.bincount(k[q], minlength=W * D).reshape(D, W).astype('u2')
 p[:, 1] = up  # from here on: height above the ground
-np.savez(out, ground=ground.astype('f4'), top=top.reshape(D, W), all=hits(m), many=hits(m & (nr > 1)), low=hits(up < .5), p=p[m], last=(rn == nr)[m], box=(X0, X1, Z0, Z1, C), at=(LA, LO))
+np.savez(out, ground=ground.astype('f4'), top=top.reshape(D, W), all=hits(m), many=hits(m & (nr > 1)), low=hits(up < .5), p=p[m & (rn == nr)], one=(nr == 1)[m & (rn == nr)], box=(X0, X1, Z0, Z1, C), at=(LA, LO))
 print(len(p), 'points,', round(len(p) / W / D / C / C, 1), 'per square metre; ground', ground.min(), 'to', ground.max())

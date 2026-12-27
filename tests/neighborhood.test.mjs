@@ -29,6 +29,26 @@ test('the launch pad is level and nothing stands on it', () => {
   for (const b of map.buildings) for (const w of b[5]) assert.ok(far(w[1], w[2]) - Math.hypot(w[3], w[4]) / 10 > 6);
 });
 
+test('the football field is clear and level', () => {
+  const inside = (x, z, m = 0) => Math.abs(x * 0.998 + z * 0.062) < 31 + m && Math.abs(z * 0.998 - x * 0.062) < 57 + m;
+  for (const [, x, z] of map.trees) assert.ok(!inside(x / 10, z / 10, 2), `tree at ${x}, ${z}`);
+  for (const b of map.buildings) for (const w of b[5]) assert.ok(!inside(w[1] / 10, w[2] / 10), `building at ${w[1]}, ${w[2]}`);
+  const n = (map.side - 1) / 2;
+  map.high.forEach((h, i) => {
+    const x = ((i % map.side) - n) * map.cell + map.mid[0];
+    const z = (Math.floor(i / map.side) - n) * map.cell + map.mid[1];
+    if (inside(x, z)) assert.ok(Math.abs(h) < 5);
+  });
+});
+
+test('every building is complete', () => {
+  for (const b of map.buildings) {
+    assert.equal(b.length, 10);
+    assert.ok(b[5].length > 0 && b[6] >= -1 && b[9] >= 0);
+    for (const w of b[5]) assert.ok(w.every(Number.isFinite) && w[3] > 0 && w[4] > 0 && w[6] >= w[5]);
+  }
+});
+
 test('the map holds shapes only: no names, addresses, coordinates or map ids', () => {
   const words = new Set(JSON.stringify({ ...map, note: '' }).match(/[A-Za-z]{2,}/g));
   const known = 'note mid side cell high roads lots pools courts rails buildings cars wires trees walk drive lane road main house garage shed big'.split(' ');

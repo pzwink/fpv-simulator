@@ -1,19 +1,25 @@
-"""python neighborhood.py <osm.json> <grid.npz> <assets>
+"""python neighborhood.py <osm.json> <grid.npz> <extra.npz> <assets>
 
-A residential neighbourhood in Ohio. Streets, drives, pavements and building
-outlines from OpenStreetMap (ODbL, (c) OpenStreetMap contributors); the lie of
-the land, roof shapes, trees, parked cars and overhead lines worked out from
-laser scans (USGS 3D Elevation Program, public domain; neighborhood_lidar.py).
+A residential neighbourhood in Ohio. Streets, drives, pavements and most
+building outlines from OpenStreetMap (ODbL, (c) OpenStreetMap contributors);
+the lie of the land, roof shapes, chimneys, trees, parked cars and overhead
+lines worked out from laser scans (USGS 3D Elevation Program, public domain;
+neighborhood_lidar.py, neighborhood_roofs.py); wall materials and newer
+outlines from the county's public records, roof colours averaged from the
+state's public aerial pictures (neighborhood_records.py).
 osm.json: Overpass "out geom" of a generous box around the place. Names,
 addresses and map ids are left out on purpose. Writes neighborhood.json, whole
 decimetres, x east, z south, origin = launch pad.
 """
-import collections, json, math, sys
+import collections, json, math, os, pickle, re, subprocess, sys
 import numpy as np
+from scipy import ndimage
+from neighborhood_roofs import ALONG, ACROSS, BARN, FLAT, HIP, SHED
 
-src, grid, out = sys.argv[1:4]
+src, grid, extra, out = sys.argv[1:5]
 E = json.load(open(src, encoding='utf8'))['elements']
-g = np.load(grid)
+g = np.load(grid); more = np.load(extra)
+rgb, records = more['rgb'].astype('f4'), json.loads(str(more['records']))
 LA, LO = g['at']
 X0, X1, Z0, Z1, C = g['box']
 ground, top, g_many = g['ground'], g['top'], g['many']
@@ -21,13 +27,16 @@ D, W = top.shape
 KX = 111320 * math.cos(math.radians(LA))
 OFF = [0, 0]  # the map lies a little beside the scan (another datum); measured below
 pt = lambda p: ((p['lon'] - LO) * KX + OFF[0], -(p['lat'] - LA) * 111050 + OFF[1])
-MID, HALF = (305, 182), 520  # the square that is built (js/place.js: BOUNDS, FIELD)
+MID, HALF = (-292, 349), 680  # the square that is built (js/place.js: BOUNDS, FIELD)
 near = lambda p, m=0: max(abs(p[0] - MID[0]), abs(p[1] - MID[1])) < HALF + m
 rnd = np.random.default_rng(5)
 dm = lambda p: [round(float(v) * 10) for a in p for v in a]
 def at(M, x, z): return float(M[int(np.clip((z - Z0) / C, 0, D - 1)), int(np.clip((x - X0) / C, 0, W - 1))])
 BASE = at(ground, 0, 0)
 
+# stands and floodlights round the pad, built by hand in js/neighborhood.js
+STANDS = [(-62, -42, -25, 19), (38, 49, -30, 21)]
+MASTS = [(-42, -35), (-50, 31.6), (43.8, -32.5), (39.8, 34)]
 def area(p): return sum(p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1] for i in range(len(p))) / 2
 def tidy(p, tol=.12, ring=True):
     q = [p[0]]
@@ -86,9 +95,12 @@ for e in E:
     if e['type'] == 'way' and e.get('tags', {}).get('building'):
         p = [pt(q) for q in e['geometry']]
         if near(p[0]): s, hit = mask(p); plan[s] = np.maximum(plan[s], hit)
-Q = np.fft.irfft2(np.fft.rfft2(roofs - roofs.mean()) * np.conj(np.fft.rfft2(plan - plan.mean())), plan.shape)
-j, i = np.unravel_index(np.argmax(np.where(np.add.outer(np.minimum(np.arange(D), D - np.arange(D)), np.minimum(np.arange(W), W - np.arange(W))) < 14, Q, -1e9)), Q.shape)
-OFF[:] = [(i if i < W / 2 else i - W) * C, (j if j < D / 2 else j - D) * C]
+def shift(plan):
+    """how far a set of outlines lies off the scan"""
+    Q = np.fft.irfft2(np.fft.rfft2(roofs - roofs.mean()) * np.conj(np.fft.rfft2(plan - plan.mean())), plan.shape)
+    j, i = np.unravel_index(np.argmax(np.where(np.add.outer(np.minimum(np.arange(D), D - np.arange(D)), np.minimum(np.arange(W), W - np.arange(W))) < 14, Q, -1e9)), Q.shape)
+    return [(i if i < W / 2 else i - W) * C, (j if j < D / 2 else j - D) * C]
+OFF[:] = shift(plan)
 print('map moved by', OFF, 'metres')
 def settle(p):
     """the last metre: each house onto its own roof"""
@@ -97,11 +109,12 @@ def settle(p):
         for b in range(-3, 4):
             h = np.roll(hit, (b, a), (0, 1)); v = (roofs[s] * h).sum() / h.sum() - .5 * (roofs[s] * ~h).sum() / h.sum() - .012 * math.hypot(a, b) if h.any() else -1
             if v > best[0]: best = (v, a * C, b * C)
-    return [(x + best[1], z + best[2]) for x, z in p]
+    return [(x + best[1], z + best[2]) for x, z in p], best[0]
 
 # ---------- streets, drives, pavements ----------
 roads, streets, drives, walks, rails = [], [], [], [], []
-feet = lambda v: float(str(v).strip("' ft")) * .3048
+def feet(v):
+    n = [float(q) for q in re.findall(r'[\d.]+', str(v))]; return (n[0] + (n[1] / 12 if len(n) > 1 else 0)) * .3048
 for e in E:
     t = e.get('tags', {})
     if e['type'] != 'way': continue
@@ -144,57 +157,17 @@ for p, w, side, _ in streets:
             if near(m, 60) and nearest(m, walks)[0] > 4: roads.append(['walk', 15, dm(q)])
 
 # ---------- buildings: outline -> wings -> the roof that fits the scan best ----------
-P, last = g['p'], g['last']
-order = np.lexsort((P[:, 0], np.floor(P[:, 2] / 4))); P, last = P[order], last[order]
+P, one = g['p'], g['one']
+P[:, 1] += ground[((P[:, 2] - Z0) / C).astype(int).clip(0, D - 1), ((P[:, 0] - X0) / C).astype(int).clip(0, W - 1)]  # a roof is level even where the ground is not
+order = np.lexsort((P[:, 0], np.floor(P[:, 2] / 4))); P, one = P[order], one[order]
 row = np.floor(P[:, 2] / 4)
 def points(x0, x1, z0, z1):
     got = []
     for r in range(math.floor(z0 / 4), math.floor(z1 / 4) + 1):
         i, j = np.searchsorted(row, np.array([r, r + 1], row.dtype)); i, j = i + np.searchsorted(P[i:j, 0], np.array([x0, x1], P.dtype))
         got.append(np.arange(i, j))
-    i = np.concatenate(got); i = i[(P[i, 2] > z0) & (P[i, 2] < z1) & last[i]]
-    return P[i]
-FLAT, ALONG, ACROSS, HIP, BARN, BARN2, SHED = 0, 1, 2, 3, 4, 5, 6
-barn = lambda t: np.where(t < .32, t / .32 * .62, .62 + (t - .32) / .68 * .38)
-def rise(kind, u, v, a, b, off=0):
-    """0 at the lower eaves, 1 on the ridge; u, v from the middle, a, b half
-    sizes; off: where the ridge of a gable lies, -1..1 across the house"""
-    U, V = 1 - abs(u / a - off) / (1 + abs(off)), 1 - abs(v / b - off) / (1 + abs(off))
-    if kind == ALONG: return V
-    if kind == ACROSS: return U
-    if kind == HIP: return np.minimum(1, np.minimum(a - abs(u), b - abs(v)) / min(a, b))
-    if kind == BARN: return barn(V)
-    if kind == BARN2: return barn(U)
-    return (1 + [u / a, v / b, -u / a, -v / b][kind - SHED]) / 2
-def fit(q, a, b, small):
-    """(kind, eaves, ridge, share of the points that lie on it, ridge offset)"""
-    n = len(q)
-    if n > 500: q = q[rnd.choice(n, 500, False)]; n = 500
-    h, best = q[:, 2], None
-    # flat
-    c = np.median(h)
-    for c in np.percentile(h, [20, 40, 60, 80]):
-        k = abs(h - c) < .22
-        if k.any(): c = h[k].mean()
-        s = (abs(h - c) < .22).mean() + .06
-        if best is None or s > best[3]: best = (FLAT, c, c, s, 0)
-    offs = (0, -.12, .12, -.24, .24, -.36, .36, -.5, .5)
-    for kind, off in [(k, o) for k in (ALONG, ACROSS) for o in offs] + [(k, 0) for k in ([HIP] + ([BARN, BARN2] if not small else []) + [6, 7, 8, 9])]:
-        f = rise(kind, q[:, 0], q[:, 1], a, b, off)
-        run = (1 + abs(off)) * {ALONG: b, ACROSS: a, HIP: min(a, b), BARN: b, BARN2: a, 6: 2 * a, 7: 2 * b, 8: 2 * a, 9: 2 * b}[kind]
-        i, j = rnd.integers(0, n, (2, 90)); d = f[i] - f[j]; ok = abs(d) > .25; i, j, d = i[ok], j[ok], d[ok]
-        if not len(i): continue
-        k = (h[i] - h[j]) / d; e = h[i] - k * f[i]
-        ok = (k > .25) & (k / run > .1) & (k / run < (2.1 if kind in (BARN, BARN2) else 1.7 if kind < SHED else .8)) & (e > 1.6); k, e = k[ok], e[ok]
-        if not len(k): continue
-        err = abs(h[None] - e[:, None] - k[:, None] * f[None]); s = (err < .24).mean(1); m = s.argmax()
-        on = err[m] < .3
-        A = np.stack([np.ones(on.sum()), f[on]], 1); (e1, k1), *_ = np.linalg.lstsq(A, h[on], rcond=None)
-        s1 = (abs(h - e1 - k1 * f) < .24).mean()
-        if s1 < s[m] or k1 < .2: e1, k1, s1 = e[m], k[m], s[m]
-        s1 -= {HIP: .02, BARN: .06, BARN2: .06}.get(kind, (.05 if small else .15) if kind >= SHED else .03 * (off != 0) + .04 * abs(off))
-        if s1 > best[3]: best = (kind, e1, e1 + k1, s1, off)
-    return best
+    i = np.concatenate(got); i = i[(P[i, 2] > z0) & (P[i, 2] < z1)]
+    return P[i], one[i]
 def wings(p):
     """a ring as overlapping rectangles in its own axes, the largest first"""
     es = [(math.dist(a, b), math.atan2(b[1] - a[1], b[0] - a[0]) % (math.pi / 2)) for a, b in zip(p, p[1:] + p[:1])]
@@ -227,40 +200,72 @@ def wings(p):
         got.append((r, fresh)); todo[a:b, c:d] = False
     return yaw, got
 B, solid, ridge = [], [], np.zeros_like(top)
-tally = collections.Counter(); shares = []
+tally = collections.Counter()
 named = [s[0] for s in streets]
+# two sets of outlines: for each building the one that fits the scan better;
+# what the scan does not show and the newer records do not know is gone
+here = lambda q: ((q[1] - LO) * KX, -(q[0] - LA) * 111050)
+county = [([here(q) for q in r], h) for r, h in records['outlines']]
+plan2 = np.zeros_like(top)
+for r, h in county:
+    if near(r[0]): s, hit = mask(r); plan2[s] = np.maximum(plan2[s], hit)
+off = shift(plan2); print('records moved by', off, 'metres')
+middle = lambda p: (sum(a[0] for a in p) / len(p), sum(a[1] for a in p) / len(p))
+second = []
+for r, h in county:
+    p = tidy([(x + off[0], z + off[1]) for x, z in r])
+    if near(middle(p)) and abs(area(p)) >= 9: q, fits = settle(p); second.append([q, fits, h, True])
+claim = np.full(top.shape, -1, 'i4')
+for i, (p, *_) in enumerate(second): s, hit = mask(p); claim[s][hit] = i
+shapes = []
 for e in E:
     t = e.get('tags', {})
-    if not t.get('building') or e['type'] == 'node': continue
+    if not t.get('building') or e['type'] == 'node' or t['building'] == 'construction': continue
     for r in rings(e):
         if not closed(r): continue
-        p = settle(tidy(r)); c = (sum(a[0] for a in p) / len(p), sum(a[1] for a in p) / len(p)); A = abs(area(p))
-        if not near(c) or A < 5: continue
-        yaw, ws = wings(p)
-        if not ws: tally['no wings'] += 1; continue
-        co, si = math.cos(yaw), math.sin(yaw); xs, zs = [a[0] for a in p], [a[1] for a in p]
-        q = points(min(xs), max(xs), min(zs), max(zs)); uv = np.stack([q[:, 0] * co + q[:, 2] * si, -q[:, 0] * si + q[:, 2] * co, q[:, 1]], 1)
-        parts = []
-        for r, f in ws:
-            m = (uv[:, 0] > f[0] + .35) & (uv[:, 0] < f[1] - .35) & (uv[:, 1] > f[2] + .35) & (uv[:, 1] < f[3] - .35)
-            cu, cv, a, b = (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, (r[1] - r[0]) / 2, (r[3] - r[2]) / 2
-            if m.sum() >= 10:
-                z = uv[m]; kind, lo, hi, s, off = fit(np.stack([z[:, 0] - cu, z[:, 1] - cv, z[:, 2]], 1), a, b, min(a, b) < 2)
-            else: s = off = 0
-            if A > 330 and s < .3 and m.sum() > 60 and (a * b * 4 > 700 or np.ptp(np.percentile(uv[m][:, 2], [50, 85])) < 1): kind, lo, s, off = FLAT, float(np.percentile(uv[m][:, 2], 60)), .3, 0; hi = lo  # uneven flat roof: its height is known all the same
-            if s < .3 or lo < 1.7:
-                if parts and s == 0 and m.sum() < 3 and A > 30: tally['no roof there'] += 1; continue  # open yard inside the outline
-                tally['guessed'] += 1
-                lo = 2.5 if A < 60 or parts else 5.4; kind = ALONG if a > b else ACROSS; hi = lo + min(a, b) * .6; off = 0
-            else: shares.append(s)
-            if min(a, b) < 1.1 and kind != FLAT and kind < SHED: kind, lo, hi = FLAT, (lo + hi) / 2, (lo + hi) / 2
-            hi = min(hi, lo + (9 if A > 250 else 5.5)); x, zz = cu * co - cv * si, cu * si + cv * co
+        p = tidy(r)
+        if not near(middle(p)) or abs(area(p)) < 5: continue
+        p, fits = settle(p); s, hit = mask(p); own = claim[s][hit]
+        if not len(own): continue
+        k = np.bincount(own[own >= 0]).argmax() if (own >= 0).any() else -1
+        both = (own == k).sum() if k >= 0 else 0
+        if both < .3 * len(own):
+            if ((top[s] > 2) & hit).sum() < .35 * len(own): tally['gone'] += 1; continue
+            shapes.append((p, t['building'], None)); tally['only on the map'] += 1; continue
+        q, better, h, free = second[k]; size = abs(area(q)); mine = abs(area(p))
+        if free and better > fits + .06 and mine < 1.6 * size and size < 1.6 * mine: p = q; tally['newer outline'] += 1
+        second[k][3] = False; shapes.append((p, t['building'], h))
+taken = np.zeros(top.shape, bool)
+for p, *_ in shapes: s, hit = mask(p); taken[s] |= hit
+for p, fits, h, free in second:
+    s, hit = mask(p)
+    if free and hit.any() and taken[s][hit].mean() < .2: shapes.append((p, 'yes', h)); taken[s] |= hit; tally['only in the records'] += 1
+jobs, sites = [], []
+for p, use, known in shapes:
+    c, A = middle(p), abs(area(p)); yaw, ws = wings(p)
+    if any(a < c[0] < b and e < c[1] < f for a, b, e, f in STANDS): continue
+    if not ws: tally['no wings'] += 1; continue
+    co, si = math.cos(yaw), math.sin(yaw); xs, zs = [a[0] for a in p], [a[1] for a in p]
+    ys = [at(ground, *a) for a in p]; base = sum(ys) / len(ys)
+    q, o = points(min(xs), max(xs), min(zs), max(zs)); turn = lambda x, z: (x * co + z * si, -x * si + z * co)
+    jobs.append((len(jobs), np.stack([*turn(q[:, 0], q[:, 2]), q[:, 1] - base], 1), o, ws, [turn(*a) for a in p], A)); sites.append((p, use, known, c, A, yaw, ys))
+done = pickle.loads(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'neighborhood_roofs.py')], input=pickle.dumps(jobs), stdout=subprocess.PIPE, check=True).stdout)
+lots_ = [([here(q) for q in r], w, n) for r, w, n in records['lots']]
+marks, places, yards = [], [], []
+if True:
+    for (key, parts_, stacks, guessed, mark, extra_), (p, use, known, c, A, yaw, ys) in zip(done, sites):
+        if not parts_: tally['no roof'] += 1; continue
+        co, si = math.cos(yaw), math.sin(yaw); base_ = sum(ys) / len(ys); parts = []
+        tally['guessed'] += guessed; tally['dormers'] += extra_ or 0
+        if mark: marks.append((*mark, A))
+        for kind, cu, cv, a, b, lo, hi, off in parts_:
+            x, zz = cu * co - cv * si, cu * si + cv * co
+            if mark is None and known and len(parts_) == 1: hi = max(3., known); lo = hi if A > 200 else hi * .7; kind = FLAT if A > 200 else kind  # built since the scan
             parts.append([kind, *dm([(x, zz), (a, b), (lo, hi)]), round(off * 100)]); tally[kind] += 1
             s_ = window(x - a - b, x + a + b, zz - a - b, zz + a + b); X, Z = np.meshgrid(gx[s_[1]] - x, gz[s_[0]] - zz)
             hit = (abs(X * co + Z * si) < a + .8) & (abs(-X * si + Z * co) < b + .8); ridge[s_] = np.maximum(ridge[s_], hit * hi)
-        if not parts: continue
         main = max(parts, key=lambda q: q[3] * q[4] * (q[5] + 10)); parts.remove(main); parts.insert(0, main)
-        hs = main[5] / 10; k = t['building']
+        hs = main[5] / 10; k = use
         kind = 'big' if A > 330 or k in ('apartments', 'school', 'civic', 'church', 'residential') else 'shed' if A < 13 else 'garage' if A < 85 and hs < 3.6 else 'house'
         way = drives if kind in ('garage', 'shed') else []
         d, foot, i = nearest(c, [w[0] for w in way]) if way else (99, None, -1)
@@ -279,8 +284,18 @@ for e in E:
                 w0, w1 = -half + run[0] * .5, -half + run[-1] * .5 + .5; e = deep + 1.0
                 u, v = (n[0] * e, (w0 + w1) / 2) if face % 2 == 0 else ((w0 + w1) / 2, n[1] * e); ab = (1.5, (w1 - w0) / 2) if face % 2 == 0 else ((w1 - w0) / 2, 1.5)
                 parts.append([SHED + (face + 2) % 4, *dm([(m[1] / 10 + u * co - v * si, m[2] / 10 + u * si + v * co), ab, (lo, hi)]), 0]); tally['porch found'] += 1
-        ys = [at(ground, *a) for a in p]
-        B.append([kind, round(yaw * 1e4), face, round((sum(ys) / len(ys) - BASE) * 10), round((min(ys) - BASE) * 10), parts])
+        # the colour of the roof: its lit half, where no tree hangs over it
+        def shade(see):
+            if len(see) < 12: return -1
+            light = see.sum(1); see = np.median(see[light > np.percentile(light, 45)], 0); return int(see[0]) << 16 | int(see[1]) << 8 | int(see[2])
+        s_, hit = mask(p); hit = hit & (roofs[s_] > 0) & ndimage.binary_erosion(hit); tone = shade(rgb[s_][hit])
+        if kind == 'big':  # pale felt here, dark slates there
+            for q in parts:
+                (x, zz), a, b = (q[1] / 10, q[2] / 10), q[3] / 10, q[4] / 10
+                X, Z = np.meshgrid(gx[s_[1]] - x, gz[s_[0]] - zz); q.append(shade(rgb[s_][hit & (abs(X * co + Z * si) < a - .4) & (abs(-X * si + Z * co) < b - .4)]))
+        stacks = [dm([(u * co - v * si, u * si + v * co), (a, b), (y, 0)])[:5] for u, v, a, b, y, n in stacks if kind == 'big' or y > main[6] / 10 - 1.2] if kind in ('house', 'big') else []
+        tally['chimneys'] += len(stacks)
+        B.append([kind, round(yaw * 1e4), face, round((base_ - BASE) * 10), round((min(ys) - BASE) * 10), parts, tone, 0, stacks, len(B)]); places.append((c, A)); s_, hit = mask(p, 1); yards.append((s_, ndimage.binary_dilation(hit)))
         solid.append(p); tally[kind] += 1
         # a path from the front door, a drive to a garage the map gives none
         if kind == 'house' and near(c, -20) and d < 45:
@@ -290,7 +305,22 @@ for e in E:
             if 2 < u < 40: roads.append(['walk', 11, dm([a, (a[0] + n[0] * u, a[1] + n[1] * u)])])
         if kind == 'garage' and near(c, -20) and 5 < nearest(c, named + [w[0] for w in drives])[0] < 17:
             d, foot, i = nearest(c, named + [w[0] for w in drives]); roads.append(['drive', 28, dm([c, foot])])
-print('buildings', len(B), dict(tally), 'points on the fitted roof, median', round(float(np.median(shares)), 2), flush=True)
+# what the walls are made of: the house is the largest building on its lot
+for r, wall, storeys in lots_:
+    if not near(r[0], 30): continue
+    x0, x1, z0, z1 = min(a[0] for a in r), max(a[0] for a in r), min(a[1] for a in r), max(a[1] for a in r)
+    on = [i for i, (c, A) in enumerate(places) if x0 < c[0] < x1 and z0 < c[1] < z1 and inside(np.array([c]), r)[0]]
+    if on: B[max(on, key=lambda i: places[i][1])][7] = wall; tally['wall known'] += 1
+# houses that share a wall share their paint
+mine = np.full(top.shape, -1, 'i4')
+for i, (s_, hit) in enumerate(yards):
+    if B[i][0] != 'house': continue
+    n = mine[s_][hit]; n = n[n >= 0]
+    if len(n) > 12:
+        j = int(np.bincount(n).argmax()); B[i][9] = B[j][9]; B[i][7] = B[i][7] or B[j][7]; tally['attached'] += 1
+    mine[s_][hit] = i
+m = np.array(marks); w = np.minimum(m[:, 3], 1e9)
+print('buildings', len(B), dict(tally)); print('points within 25 cm of the model: middle building', round(float(np.median(m[:, 0])), 2), 'by area', round(float((m[:, 0] * w).sum() / w.sum()), 2), 'worst tenth', round(float(np.percentile(m[:, 0], 10)), 2), 'middle error', round(float(np.median(m[:, 1])), 3), 'm', flush=True)
 
 # ---------- open ground ----------
 lots, pools, courts = [], [], []
@@ -385,10 +415,12 @@ for i in range(len(pk)):
 owner = np.full(D * W, -1); owner[pk] = boss; own = np.where(leafy.ravel(), owner[up], -1); cells = np.where(own >= 0)[0]; own = own[cells]
 n = np.bincount(own, minlength=len(pk)); mx = np.bincount(own, X0 + (cells % W + .5) * C, len(pk)) / np.maximum(n, 1); mz = np.bincount(own, Z0 + (cells // W + .5) * C, len(pk)) / np.maximum(n, 1)
 low_, all_ = np.bincount(own, g['low'].ravel()[cells], len(pk)), np.bincount(own, g['all'].ravel()[cells], len(pk))
+leafy_ = np.bincount(own, g_many.ravel()[cells] > 0, len(pk)) / np.maximum(n, 1)  # twigs send back several echoes, a roof only one
 trees = []
-for i in np.where(n * C * C > 6)[0]:
+for i in np.where((n * C * C > 6) & (leafy_ > .6))[0]:
     x, z, r = float(mx[i]), float(mz[i]), math.sqrt(n[i] * C * C / math.pi); tall = float(at(crown, px[i], pz[i]) or h[i])
-    if not near((x, z), -1) or math.hypot(x, z) < 9 or tall < 3 or at(lane, x, z): 
+    if any(math.dist((x, z), q) < 6 for q in MASTS) or any(a < x < b and e < z < f for a, b, e, f in STANDS) or max(abs(x) - 43, abs(z) - 60) < 0 or math.hypot(x, max(0, abs(z) - 48)) < 42: continue
+    if not near((x, z), -1) or tall < 3 or at(lane, x, z): 
         if not at(lane, x, z) or not near((x, z), -1): continue
         # a crown may lean over the street, a trunk may not stand in it
         d, f, i_ = nearest((x, z), named); w = streets[i_][1] / 2 + 1.3; d = d or .01; x, z = f[0] + (x - f[0]) / d * w, f[1] + (z - f[1]) / d * w
@@ -405,7 +437,7 @@ CELL = 4; side = 2 * HALF // CELL + 1; f = int(CELL / C); s = ground
 for _ in range(2): s = spread(np.pad(s, 7, 'edge'), 7)[7:-7, 7:-7] / 225  # walls and beds would make the pavements wavy
 j, i = [np.clip((((np.arange(side) - (side - 1) / 2) * CELL + m - o) / C).astype(int), 3, q - 4) for m, o, q in ((MID[1], Z0, D), (MID[0], X0, W))]
 H = s[np.ix_(j, i)] - BASE
-U, V = np.meshgrid(*[(np.arange(side) - (side - 1) / 2) * CELL + m for m in MID]); H *= np.clip((np.hypot(U, V) - 9) / 14, 0, 1)  # level round the pad
+U, V = np.meshgrid(*[(np.arange(side) - (side - 1) / 2) * CELL + m for m in MID]); H *= np.clip(np.hypot(np.maximum(abs(U * .998 + V * .062) - 41, 0), np.maximum(abs(-U * .062 + V * .998) - 88, 0)) / 12, 0, 1)  # field and track are level
 data = {'note': '(c) OpenStreetMap contributors, ODbL 1.0; elevation: USGS 3DEP', 'mid': MID, 'side': side, 'cell': CELL, 'high': [round(float(v) * 100) for v in H.ravel()],
         'roads': roads, 'lots': lots, 'pools': pools, 'courts': courts, 'rails': rails, 'buildings': B, 'cars': cars, 'wires': wires, 'trees': trees}
 json.dump(data, open(out + '/neighborhood.json', 'w'), separators=(',', ':'))

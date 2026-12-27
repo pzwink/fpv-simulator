@@ -15,13 +15,13 @@ A free practice simulator for the DJI Neo 2, flown with the RC-N3 remote (or the
 - RC Motion 3 over WebUSB (experimental; Windows needs the WinUSB driver)
 
 - Two aircraft: DJI Neo 2, and DJI FPV (27 m/s in S, about 39 m/s in M). The real DJI FPV does not work with the RC-N3; the simulator lets you practise its speed with it
-- Four places: the training field, the Interlagos circuit at 1:1 with its real 43 m of relief, and the campus of National Taiwan University at 1:1 (building outlines, roads, ponds and royal palms from OpenStreetMap; fronts, old trees, lamps and parked cars modelled after how the place looks from the street), and an Ohio neighbourhood at 1:1 (streets and outlines from OpenStreetMap; roofs, trees, relief and overhead lines from a public laser scan; fronts and colours made up). The race cars' speed can be matched to the aircraft or set to 30 / 50 / 75 / 100 % of the real pace
+- Four places: the training field, the Interlagos circuit at 1:1 with its real 43 m of relief, and the campus of National Taiwan University at 1:1 (building outlines, roads, ponds and royal palms from OpenStreetMap; fronts, old trees, lamps and parked cars modelled after how the place looks from the street), and an Ohio neighbourhood at 1:1 (streets and outlines from OpenStreetMap; roofs, chimneys, trees, relief and overhead lines from a public laser scan; wall materials and roof colours from public records; paint, windows and doors made up; the flight starts on a high-school football field). The race cars' speed can be matched to the aircraft or set to 30 / 50 / 75 / 100 % of the real pace
 
 Keyboard: `Space` arm / land, `W S` up / down, `A D` yaw, arrow keys to fly, `Tab` settings.
 
 The `mac-app/` folder builds a standalone Electron app for macOS (`bash mac-app/build.sh`).
 
-Data: circuit centre line from [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, © Tomislav Bacinger), campus and neighbourhood outlines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), neighbourhood relief, roof shapes and trees from the [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program) (public domain), heights of the circuit from NASA SRTM via [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), materials from [Poly Haven](https://polyhaven.com) (CC0). See `assets/CREDITS.txt`. Not affiliated with DJI, Formula 1 or National Taiwan University.
+Data: circuit centre line from [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, © Tomislav Bacinger), campus and neighbourhood outlines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), neighbourhood relief, roof shapes and trees from the [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program) (public domain), its wall materials and roof colours from public county and State of Ohio data, heights of the circuit from NASA SRTM via [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), materials from [Poly Haven](https://polyhaven.com) (CC0). See `assets/CREDITS.txt`. Not affiliated with DJI, Formula 1 or National Taiwan University.
 
 
 ## Two players
