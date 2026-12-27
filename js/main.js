@@ -17,7 +17,7 @@ import { CRAFTS, chooseCraft, craft } from './craft.js';
 import { buildFpvMesh } from './airframe-fpv.js';
 import { World } from './world.js';
 import { CircuitWorld } from './circuit.js';
-import { BOUNDS, F1, NTU, OHIO, PLACE, PLACES, START_YAW, WIDE } from './place.js';
+import { BOUNDS, F1, NTU, OHIO, PLACE, PLACES, START_YAW, WIDE, away, rim } from './place.js';
 import { CampusWorld } from './campus.js';
 import { NeighborhoodWorld } from './neighborhood.js';
 import { Trail } from './trail.js';
@@ -149,8 +149,7 @@ const history = new History(20, 0.1);
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const x = BOUNDS.x + Math.cos(a) * MAX_R;
-    const z = BOUNDS.z + Math.sin(a) * MAX_R;
+    const [x, z] = rim(a);
     m.makeTranslation(x, world.ground(x, z) + 1.5, z);
     posts.setMatrixAt(i, m);
     posts.setColorAt(i, c.set(i % 2 ? '#ffffff' : '#e53935'));
@@ -1354,7 +1353,7 @@ function updateHud(cam) {
     center = motion.live
       ? '<small>Press the lock button twice to start the motors</small>'
       : '<small>Push both sticks down and inward to start the motors (or press Space)</small>';
-  else if (Math.hypot(drone.pos.x - BOUNDS.x, drone.pos.z - BOUNDS.z) > WARN_R)
+  else if (away(drone.pos.x, drone.pos.z) > WARN_R)
     center = `<span style="color:var(--warn)">⚠ Close to the boundary, turn back</span><small>Going past ${MAX_R} m counts as a crash</small>`;
   else if (drone.pos.y > MAX_ALT - 20) center = '<span style="color:var(--warn)">⚠ Too high, please descend</span>';
   hud.center.innerHTML = center;
@@ -1401,7 +1400,7 @@ function physicsStep(dt) {
   const wasLanding = drone.landing;
   if (!duo.on) world.race.step(dt); // the race cars run on sim time, so they stop when paused
   if (!drone.waitForCenter) drone.step(dt, sticks, world);
-  const dist = Math.hypot(drone.pos.x - BOUNDS.x, drone.pos.z - BOUNDS.z);
+  const dist = away(drone.pos.x, drone.pos.z);
   if (!drone.crashed && (dist > MAX_R || drone.pos.y > MAX_ALT))
     drone.crash(dist > MAX_R ? 'Flew past the boundary' : 'Flew too high');
   if (drone.crashed) {

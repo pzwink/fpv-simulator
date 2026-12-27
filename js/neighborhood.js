@@ -5,7 +5,7 @@
 // windows, doors and porch posts are modelled freely, in the manner of the 1920s.
 import * as THREE from '../vendor/three.module.js';
 import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
-import { landmarks, pavement, replaced, taken } from './landmarks.js';
+import { known as painted, landmarks, pavement, replaced, taken } from './landmarks.js';
 import { BOUNDS, FIELD, groundAt, hood } from './place.js';
 import { shared, surface } from './surfaces.js';
 import { Grass, Nature, chance } from './foliage.js';
@@ -449,11 +449,12 @@ export class NeighborhoodWorld extends CampusWorld {
       const luck = (k) => chance(kin, k); // attached houses match
       const pick = (from, k) => from[Math.floor(luck(k) * from.length)];
       const v = 0.88 + 0.24 * luck(3);
-      const known = wall > 10 ? 'mixed' : [null, 'siding', 'brick', 'stucco', 'stone'][wall];
+      const told = painted(wings[0].x, wings[0].z);
+      const known = told ? told[3] : wall > 10 ? 'mixed' : [null, 'siding', 'brick', 'stucco', 'stone'][wall];
       const look = known ?? (type === 'big' ? 'brick' : type === 'house' ? (luck(1) < 0.36 ? 'brick' : luck(1) < 0.46 ? 'stucco' : luck(1) < 0.6 ? 'mixed' : 'siding') : luck(1) < 0.12 ? 'brick' : 'siding');
       const paint = (look === 'stucco' ? [0.56, 0.51, 0.42] : pick(paints, 2)).map((q) => q * v);
       const mat = look === 'brick' || look === 'stone' ? this.brick : look === 'stucco' ? this.stucco : this.siding;
-      const color = look === 'brick' ? pick(bricks, 4).map((q) => q * v) : look === 'stone' ? [1.05 * v, 1.25 * v, 1.3 * v] : paint;
+      const color = told?.[4] ?? (look === 'brick' ? pick(bricks, 4).map((q) => q * v) : look === 'stone' ? [1.05 * v, 1.25 * v, 1.3 * v] : paint);
       const lower = look === 'mixed' ? { mat: this.brick, color: pick(bricks, 5), y: wall > 10 ? Math.max(1, (wings[0].lo * (wall - 10)) / 6 + 0.3) : 3 } : null; // so much of the wall is brick
       const top = tone < 0 ? pick(roofs, 6).map((q) => q * (0.85 + 0.3 * luck(7))) : seen(tone);
       const main = wings[0];
@@ -504,7 +505,7 @@ export class NeighborhoodWorld extends CampusWorld {
         });
       };
       for (const w of wings) {
-        this._roof(w, base, w.tone < 0 ? top : seen(w.tone));
+        this._roof(w, base, (w.kind && told?.[5]) || (w.tone < 0 ? top : seen(w.tone)));
         const { thick, width } = lie(w);
         const room = [-w.a, w.a, -w.b, w.b];
         const openFront = openDepth(w);

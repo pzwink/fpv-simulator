@@ -1,22 +1,13 @@
-// The school and the shopping street of the Ohio neighbourhood, modelled by
-// hand. Outlines, eaves, ridges, chimneys and awnings are measured in the laser
-// scan; the fronts are modelled freely after what stands there. Signs only say
-// what kind of shop it is. Every site has its own axes: u to the right, v down
-// the map, both in metres, heights above the ground at its foot.
-import { canvas, lambert } from './campus.js';
+// Everything in the Ohio neighbourhood that is modelled by hand: the school and
+// the old shopping block here, public buildings and churches in civic.js, the
+// other shops in avenue.js. Outlines, eaves, ridges, chimneys and awnings are
+// measured in the laser scan; the fronts are modelled freely after what stands
+// there. Signs only say what kind of shop it is.
+import { lambert } from './campus.js';
 import { groundAt } from './place.js';
-
-const [FLAT, ALONG, ACROSS, RISE] = [0, 1, 2, 6]; // roofs, as in neighborhood.js; RISE climbs with u
-const WHITE = [0.7, 0.69, 0.66];
-const CREAM = [0.62, 0.56, 0.44];
-const STONE = [0.8, 0.76, 0.67];
-const RED = [1.05, 0.85, 0.8];
-const BUFF = [4.1, 5.2, 3.7];
-const NAVY = [0.012, 0.018, 0.075];
-const BLACK = [0.018, 0.018, 0.02];
-const DARK = [0.05, 0.05, 0.055];
-const TAR = [0.16, 0.16, 0.165];
-const PALE = [1.35, 1.35, 1.3];
+import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, FLAT, NAVY, RED, STONE, Site, TAR, WHITE, into, pictures } from './sites.js';
+import { AVENUE, AVENUE_PAVED, COLOURS, avenue } from './avenue.js';
+import { CIVIC, CIVIC_OPEN, CIVIC_PAVED, civic } from './civic.js';
 
 const SCHOOL = [-10.2, 141.9, 0.0548];
 const STREET = [277, 300, 0.063];
@@ -25,312 +16,19 @@ const CLEAR = [
   [SCHOOL, -44, 39, -8, 167],
   [STREET, -45, 3, -101.5, 71.5],
   [STREET, -27, 3, -157, -115],
-  [STREET, -48, 1, -242, -189],
   [STREET, 21, 45, -111, -18],
+  ...CIVIC,
+  ...AVENUE,
 ];
-const into = ([x, z, yaw], px, pz) => {
-  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-  return [(px - x) * c + (pz - z) * s, -(px - x) * s + (pz - z) * c];
-};
-export const replaced = (x, z) => CLEAR.some(([site, u0, u1, v0, v1]) => ((p) => p[0] > u0 && p[0] < u1 && p[1] > v0 && p[1] < v1)(into(site, x, z)));
+const within = (list, x, z) => list.some(([site, u0, u1, v0, v1]) => ((p) => p[0] > u0 && p[0] < u1 && p[1] > v0 && p[1] < v1)(into(site, x, z)));
+export const replaced = (x, z) => within(CLEAR, x, z);
+// what is known of the walls and the roof of a building from the scan
+export const known = (x, z) => COLOURS.find((q) => Math.hypot(x - q[0], z - q[1]) < q[2]);
 
 // paved from the shops to the kerb
-const PAVED = [[-2.6, 9, -103, 72], [0, 9, -158, -114], [15, 25, -88, -18], [15, 29, -112, -94]];
+const PAVED = [...[[-2.6, 9, -103, 72], [0, 9, -158, -114], [15, 25, -88, -18], [15, 29, -112, -94]].map((q) => [STREET, ...q]), ...CIVIC_PAVED, ...AVENUE_PAVED];
 export const pavement = () =>
-  PAVED.map(([u0, u1, v0, v1]) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].flatMap(([u, v]) => {
-    const [x, z, yaw] = STREET;
-    return [(x + u * Math.cos(yaw) - v * Math.sin(yaw)) * 10, (z + u * Math.sin(yaw) + v * Math.cos(yaw)) * 10];
-  }));
-
-// ---------- one picture for all windows, doors and signs ----------
-const SIZE = [2048, 1024];
-const CELL = {
-  sash: [0, 0, 256, 512], arch: [256, 0, 256, 512], triple: [512, 0, 512, 512], // school windows
-  shop: [1024, 0, 512, 256], shop2: [1024, 256, 512, 256], glass: [1536, 0, 512, 256], // shop windows
-  leaves: [1536, 256, 384, 256], leaf: [1920, 256, 128, 256], // the cinema's doors, a shop door
-  small: [0, 512, 256, 256], entry: [256, 512, 256, 256], // upper window, school door
-  board: [512, 512, 512, 192], poster: [1024, 512, 128, 192], poster2: [1152, 512, 128, 192], modern: [1280, 512, 256, 256],
-};
-const SIGNS = ['PIZZA', 'BOOKS', 'CAFÉ', 'COFFEE', 'ICE CREAM', 'BAKERY', 'TOYS', 'FLOWERS', 'GRILL', 'BARBER', 'CANDLES', 'GIFTS', 'MUSIC', 'BICYCLES', 'NOODLES', 'WINE', 'CINEMA', 'MARKET', 'DELI', 'HARDWARE'];
-SIGNS.forEach((s, i) => (CELL[s] = [(i % 8) * 256, 832 + Math.floor(i / 8) * 64, 256, 64]));
-
-function pictures() {
-  return canvas(...SIZE, (g) => {
-    const box = (color, x, y, w, h) => {
-      g.fillStyle = color;
-      g.fillRect(x, y, w, h);
-    };
-    const pane = (x, y, w, h, warm = 0) => {
-      const r = g.createLinearGradient(x, y, x + w * 0.5, y + h);
-      r.addColorStop(0, warm ? '#6d6a5e' : '#8299a8');
-      r.addColorStop(0.5, warm ? '#4a4338' : '#3b4b56');
-      r.addColorStop(1, warm ? '#2a251f' : '#26313a');
-      g.fillStyle = r;
-      g.fillRect(x, y, w, h);
-    };
-    // glazing bars: n by m panes
-    const bars = (x, y, w, h, n, m, t = 5, color = '#ebe9e2') => {
-      for (let i = 1; i < n; i++) box(color, x + (w * i) / n - t / 2, y, t, h);
-      for (let i = 1; i < m; i++) box(color, x, y + (h * i) / m - t / 2, w, t);
-    };
-    const sash = (x, y, w, h, n) => {
-      box('#ebe9e2', x, y, w, h);
-      pane(x + 14, y + 14, w - 28, h - 28);
-      bars(x + 14, y + 14, w - 28, h - 28, n, 6);
-      box('#ebe9e2', x + 8, y + h / 2 - 7, w - 16, 14);
-      box('rgba(0,0,0,.35)', x + 14, y + 14, w - 28, 7);
-    };
-    sash(0, 0, 256, 512, 4);
-    sash(512, 0, 512, 512, 8);
-    for (const x of [512 + 122, 512 + 366]) box('#ebe9e2', x, 0, 24, 512);
-    // round-headed window, clear above its arch
-    g.save();
-    g.beginPath();
-    g.moveTo(256, 512);
-    g.lineTo(256, 128);
-    g.arc(384, 128, 128, Math.PI, 0);
-    g.lineTo(512, 512);
-    g.clip();
-    sash(256, 0, 256, 512, 4);
-    g.strokeStyle = '#ebe9e2';
-    g.lineWidth = 28;
-    g.beginPath();
-    g.arc(384, 128, 128, Math.PI, 0);
-    g.stroke();
-    g.restore();
-    // shop windows: light inside, goods on low stands
-    [1024, 1024].forEach((x, k) => {
-      const y = k * 256;
-      const frame = k ? '#e6e3da' : '#1d1e20';
-      box(frame, x, y, 512, 256);
-      pane(x + 10, y + 10, 492, 46, 1);
-      pane(x + 10, y + 64, 492, 182, 1);
-      for (let i = 0; i < 9; i++) {
-        g.fillStyle = 'rgba(255,221,150,.55)';
-        g.beginPath();
-        g.arc(x + 40 + i * 54, y + 80 + (i % 3) * 7, 5, 0, 7);
-        g.fill();
-        box(['#8d6b45', '#a8483a', '#c5b48a', '#50685a', '#5a6f8d'][(i * 3 + k) % 5], x + 22 + i * 54, y + 190 - ((i * 37 + k * 20) % 44), 34, 56 + ((i * 37 + k * 20) % 44));
-      }
-      box('rgba(170,195,215,.16)', x + 10, y + 64, 492, 90);
-      for (const o of [168, 338]) box(frame, x + o, y, 9, 256);
-      box(frame, x, y + 54, 512, 10);
-      box(frame, x, y + 238, 512, 18);
-    });
-    // plain glass front in dark frames
-    box('#26282b', 1536, 0, 512, 256);
-    for (let i = 0; i < 4; i++) for (const [y, h] of [[8, 66], [82, 166]]) pane(1536 + 8 + i * 126, y, 118, h);
-    // red doors with long narrow lights
-    box('#5e0f14', 1536, 256, 384, 256);
-    for (let i = 0; i < 4; i++) {
-      box('#a01a22', 1539 + i * 96, 259, 90, 253);
-      for (const o of [22, 54]) pane(1536 + i * 96 + o, 280, 18, 200, 1);
-      for (const y of [330, 390, 450]) box('#a01a22', 1536 + i * 96 + 18, y, 60, 5);
-    }
-    box('#25272a', 1920, 256, 128, 256);
-    pane(1932, 268, 104, 40, 1);
-    pane(1932, 318, 104, 176, 1);
-    box('#b9b6ab', 2020, 400, 6, 44);
-    // upper window of the shops
-    box('#dedbd2', 0, 512, 256, 256);
-    pane(16, 528, 224, 106);
-    pane(16, 648, 224, 106);
-    box('#dedbd2', 124, 512, 9, 256);
-    // the school's door
-    box('#ebe9e2', 256, 512, 256, 256);
-    for (const x of [272, 390]) {
-      box('#d9d6cd', x, 566, 106, 202);
-      pane(x + 14, 580, 78, 120);
-      bars(x + 14, 580, 78, 120, 2, 3, 4);
-    }
-    pane(272, 526, 224, 30);
-    bars(272, 526, 224, 30, 6, 1, 4);
-    // the cinema's letter board
-    box('#17181a', 512, 512, 512, 192);
-    box('#efeee6', 522, 522, 492, 172);
-    for (let y = 565; y < 690; y += 43) box('#b9b8b0', 522, y, 492, 3);
-    g.fillStyle = '#17181a';
-    g.font = 'bold 34px Arial, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    ['NOW SHOWING', 'THE FLYING DRONE', '4.30   7.00   9.15', 'POPCORN FRESH TODAY'].forEach((s, i) => g.fillText(s, 768, 545 + i * 43, 470));
-    [['#1d3f63', '#e7b04a'], ['#7b2a2a', '#e8dcc0']].forEach(([a, b], i) => {
-      const x = 1024 + i * 128;
-      box('#c09028', x, 512, 128, 192);
-      box(a, x + 10, 522, 108, 172);
-      g.fillStyle = b;
-      g.beginPath();
-      g.arc(x + 64, 590 + i * 20, 32, 0, 7);
-      g.fill();
-      box(b, x + 24, 660, 80, 8);
-      box(b, x + 36, 674, 56, 6);
-    });
-    // window of the flats: two lights and a blind
-    box('#e9e7e0', 1280, 512, 256, 256);
-    for (const x of [1292, 1412]) pane(x, 524, 112, 232);
-    box('#d5cfc0', 1412, 524, 112, 70);
-    g.fillStyle = '#f0ede4';
-    g.font = 'bold 44px Georgia, serif';
-    for (const s of SIGNS) {
-      const [x, y, w, h] = CELL[s];
-      box('#1b1d22', x, y, w, h);
-      g.fillStyle = '#f0ede4';
-      g.fillText(s, x + w / 2, y + h / 2 + 3, w - 20);
-    }
-  });
-}
-
-// ---------- tools ----------
-class Site {
-  constructor(town, [x, z, yaw], base) {
-    Object.assign(this, { town, x, z, yaw, base, c: Math.cos(yaw), s: Math.sin(yaw) });
-  }
-  spot(u, v) {
-    return [this.x + u * this.c - v * this.s, this.z + u * this.s + v * this.c];
-  }
-  p(u, y, v) {
-    const [x, z] = this.spot(u, v);
-    return [x, this.base + y, z];
-  }
-  // a box from u0 to u1, y0 to y1, v0 to v1
-  box(mat, u0, u1, y0, y1, v0, v1, color, hard = false) {
-    const [x, z] = this.spot((u0 + u1) / 2, (v0 + v1) / 2);
-    this.town._block(mat, x, this.base + y0, z, Math.abs(u1 - u0), y1 - y0, Math.abs(v1 - v0), color, -this.yaw, hard);
-  }
-  solid(u0, u1, y0, y1, v0, v1) {
-    this.town.solidPoly([this.spot(u0, v0), this.spot(u1, v0), this.spot(u1, v1), this.spot(u0, v1)], [], this.base + y0, this.base + y1);
-  }
-  wing(kind, u0, u1, v0, v1, lo, hi, off = 0) {
-    const [x, z] = this.spot((u0 + u1) / 2, (v0 + v1) / 2);
-    return { kind, x, z, a: (u1 - u0) / 2, b: (v1 - v0) / 2, lo, hi, off, tone: -1, c: this.c, s: this.s };
-  }
-  // walls and a roof; steep ones as on the houses
-  mass(kind, u0, u1, v0, v1, lo, hi, mat, color, roof, off) {
-    const w = this.wing(kind, u0, u1, v0, v1, lo, hi, off);
-    this.town._walls(w, this.base, this.base - 1.4, [-w.a, w.a, -w.b, w.b], mat, color, null);
-    this.town._roof(w, this.base, roof);
-    this.town._solidWing(w, [-w.a, w.a, -w.b, w.b], this.base, this.base - 1.4);
-  }
-  // a flat roof behind a low wall all round, falling from one end to the other
-  flat(u0, u1, v0, v1, back, front, rim, mat, color, cap = [0.5, 0.48, 0.44]) {
-    const { town } = this;
-    const at = (u) => back + ((front - back) * (u - u0)) / (u1 - u0);
-    const t = 0.25;
-    const Q = (m, a, b, c, d, k) => town.shell.quad(m, this.p(...a), this.p(...b), this.p(...c), this.p(...d), k);
-    const wall = (a, b) => {
-      // a, b: left and right end as seen from outside
-      const [n, m] = [[-(b[1] - a[1]), b[0] - a[0]], Math.hypot(b[0] - a[0], b[1] - a[1])];
-      const [iu, iv] = [(-n[0] / m) * t, (-n[1] / m) * t];
-      const [ha, hb] = [at(a[0]) + rim, at(b[0]) + rim];
-      Q(mat, [a[0], -1.4, a[1]], [b[0], -1.4, b[1]], [b[0], hb, b[1]], [a[0], ha, a[1]], color);
-      Q(mat, [b[0] + iu, hb - rim, b[1] + iv], [a[0] + iu, ha - rim, a[1] + iv], [a[0] + iu, ha, a[1] + iv], [b[0] + iu, hb, b[1] + iv], color);
-      Q(town.trim, [a[0], ha, a[1]], [b[0], hb, b[1]], [b[0] + iu, hb, b[1] + iv], [a[0] + iu, ha, a[1] + iv], cap);
-    };
-    wall([u0, v1], [u1, v1]);
-    wall([u1, v1], [u1, v0]);
-    wall([u1, v0], [u0, v0]);
-    wall([u0, v0], [u0, v1]);
-    Q(town.stone, [u0, at(u0), v1], [u1, at(u1), v1], [u1, at(u1), v0], [u0, at(u0), v0], TAR);
-    const w = this.wing(RISE, u0, u1, v0, v1, back + rim, front + rim);
-    town._solidWing(w, [-w.a, w.a, -w.b, w.b], this.base, this.base - 1.4);
-  }
-  // machines on a flat roof
-  units(list, y, h = 1.3) {
-    for (const [u, v, w, l] of list) this.box(this.town.metal, u - w / 2, u + w / 2, y - 0.1, y + h, v - l / 2, v + l / 2, [0.42, 0.43, 0.43], true);
-  }
-  // a wall to hang things on: from a to b, left to right as seen from outside
-  wall(a, b) {
-    return new Wall(this, a, b);
-  }
-}
-
-class Wall {
-  constructor(site, a, b) {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-    Object.assign(this, { site, a, l, d, n: [-d[1], d[0]] });
-  }
-  at(m, out = 0) {
-    return [this.a[0] + this.d[0] * m + this.n[0] * out, this.a[1] + this.d[1] * m + this.n[1] * out];
-  }
-  p(m, y, out) {
-    const [u, v] = this.at(m, out);
-    return this.site.p(u, y, v);
-  }
-  // m: middle, y: lower edge
-  pic(name, m, y, w, h, out = 0.04, tint = [1, 1, 1]) {
-    const [x, t, cw, ch] = CELL[name];
-    const e = 1;
-    const [u0, u1, v0, v1] = [(x + e) / SIZE[0], (x + cw - e) / SIZE[0], 1 - (t + ch - e) / SIZE[1], 1 - (t + e) / SIZE[1]];
-    this.site.town.shell.quad(this.site.town.fronts, this.p(m - w / 2, y, out), this.p(m + w / 2, y, out), this.p(m + w / 2, y + h, out), this.p(m - w / 2, y + h, out), tint, [u0, v0, u1, v0, u1, v1, u0, v1]);
-  }
-  // a box on the wall, from out0 to out1 before it
-  box(mat, m0, m1, y0, y1, out0, out1, color, hard = false) {
-    const [p, q] = [this.at(m0, out0), this.at(m1, out1)];
-    this.site.box(mat, Math.min(p[0], q[0]), Math.max(p[0], q[0]), y0, y1, Math.min(p[1], q[1]), Math.max(p[1], q[1]), color, hard);
-  }
-  // window with a stone sill
-  window(name, m, y, w, h) {
-    this.pic(name, m, y, w, h);
-    this.box(this.site.town.trim, m - w / 2 - 0.1, m + w / 2 + 0.1, y - 0.16, y, 0, 0.12, CREAM);
-  }
-  // cloth awning; colours repeat along it in stripes
-  awning(m0, m1, top, low, out, colors, { stripe = 0, posts = false, hang = 0.28 } = {}) {
-    const { town } = this.site;
-    const n = stripe ? Math.max(1, Math.round((m1 - m0) / stripe)) : 1;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [m0 + ((m1 - m0) * i) / n, m0 + ((m1 - m0) * (i + 1)) / n];
-      const k = colors[i % colors.length];
-      town.shell.quad(town.cloth, this.p(a, low, out), this.p(b, low, out), this.p(b, top, 0.02), this.p(a, top, 0.02), k);
-      town.shell.quad(town.cloth, this.p(a, low - hang, out), this.p(b, low - hang, out), this.p(b, low, out), this.p(a, low, out), k.map((q) => q * 0.85));
-    }
-    for (const [m, flip] of [[m0, false], [m1, true]]) {
-      const [a, b, c] = [this.p(m, low, 0.02), this.p(m, low, out), this.p(m, top, 0.02)];
-      town.shell.tri(town.cloth, ...(flip ? [b, a, c] : [a, b, c]), colors[0]);
-    }
-    const [p, q] = [this.at(m0, 0), this.at(m1, out)];
-    this.site.solid(Math.min(p[0], q[0]), Math.max(p[0], q[0]), low - hang, (low + top) / 2, Math.min(p[1], q[1]), Math.max(p[1], q[1]));
-    if (!posts) return;
-    const k = Math.max(1, Math.round((m1 - m0) / 4.5));
-    for (let i = 0; i <= k; i++) {
-      const m = m0 + 0.1 + ((m1 - m0 - 0.2) * i) / k;
-      this.box(town.metal, m - 0.04, m + 0.04, -0.4, low, out - 0.1, out - 0.02, DARK, true);
-    }
-  }
-  // round-topped awning over a window or a whole front
-  hood(m0, m1, y, h, out, color) {
-    const { town } = this.site;
-    const N = 5;
-    const at = (i) => ((a) => [y + h * Math.cos(a), out * Math.sin(a)])((i / N) * (Math.PI / 2));
-    for (let i = 0; i < N; i++) {
-      const [[y0, o0], [y1, o1]] = [at(i), at(i + 1)];
-      town.shell.quad(town.cloth, this.p(m0, y1, o1 + 0.02), this.p(m1, y1, o1 + 0.02), this.p(m1, y0, o0 + 0.02), this.p(m0, y0, o0 + 0.02), color);
-      for (const [m, flip] of [[m0, false], [m1, true]]) {
-        const [a, b, c] = [this.p(m, y, 0.02), this.p(m, y1, o1 + 0.02), this.p(m, y0, o0 + 0.02)];
-        town.shell.tri(town.cloth, ...(flip ? [b, a, c] : [a, b, c]), color);
-      }
-    }
-    if (out < 0.8) return;
-    const [p, q] = [this.at(m0, 0), this.at(m1, out)];
-    this.site.solid(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y, y + h * 0.7, Math.min(p[1], q[1]), Math.max(p[1], q[1]));
-  }
-  // shop windows with a door in one of the bays; door: which bay, -1 none
-  shopfront(m0, m1, { door = 1, look = 'shop', y = 0.5, h = 2.3, frame = BLACK, bay = 3 } = {}) {
-    const { town } = this.site;
-    const n = Math.max(1, Math.round((m1 - m0) / bay));
-    const w = (m1 - m0) / n;
-    this.box(town.trim, m0, m1, y + h, y + h + 0.14, 0, 0.1, frame);
-    for (let i = 0; i <= n; i++) this.box(town.trim, m0 + w * i - 0.09, m0 + w * i + 0.09, -0.3, y + h, 0, 0.1, frame);
-    for (let i = 0; i < n; i++) {
-      const m = m0 + w * (i + 0.5);
-      if (i === door) {
-        const side = (w - 1.25) / 2;
-        this.pic('leaf', m, 0.05, 1.15, y + h - 0.05, 0.05);
-        for (const e of [-1, 1]) if (side > 0.25) this.pic(look, m + e * (0.6 + side / 2), y, side, h, 0.05);
-      } else this.pic(look, m, y, w - 0.18, h, 0.05);
-    }
-  }
-}
+  PAVED.map(([[x, z, yaw], u0, u1, v0, v1]) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].flatMap(([u, v]) => [(x + u * Math.cos(yaw) - v * Math.sin(yaw)) * 10, (z + u * Math.sin(yaw) + v * Math.cos(yaw)) * 10]));
 
 // ---------- the school: the old front to the north, the new one to the south ----------
 function school(town) {
@@ -721,30 +419,6 @@ function shops(town) {
     }
     g.units([[-9, -147, 3, 2], [-15, -135, 5, 3], [-8, -128, 3, 2], [-17, -126, 2, 3]], 16.8, 1.3);
   }
-  // further north: a low row behind its car park, two storeys at the kerb
-  {
-    const [g, w] = west(-222.5, -189, -14, -24, 3.6, 3.7, 0.25, brick, [0.95, 0.8, 0.75]);
-    ['HARDWARE', 'DELI', 'MUSIC', 'BICYCLES'].forEach((s, i) => {
-      const m = i * (w.l / 4);
-      w.shopfront(m + 0.4, m + w.l / 4 - 0.4, { door: 1, look: i % 2 ? 'shop2' : 'shop', y: 0.4, h: 2, bay: 2.7 });
-      w.pic(s, m + w.l / 8, 2.98, 3, 0.6, 1.54);
-    });
-    w.box(metal, 0, w.l, 2.9, 3.65, 0, 1.5, [0.32, 0.33, 0.33], true);
-    g.units([[-19, -195, 2, 1.6], [-19, -209, 2, 1.6], [-19, -218, 2, 1.6]], 3.7, 1.1);
-  }
-  {
-    const [g, w] = west(-241.6, -229.2, -1.2, -47.5, 6.1, 6.9, 0.4, brick, [1.1, 0.9, 0.85], CREAM);
-    w.shopfront(0.5, 11.9, { door: 1, bay: 2.9 });
-    sign(w, 'GIFTS', 6.2, 3.1, 2.6);
-    for (let i = 0; i < 4; i++) w.window('small', 1.9 + i * 2.87, 4.3, 1.4, 1.6);
-    for (const [a, b] of [[-1.2, -47.5], [-47.5, -1.2]]) {
-      const v = a > b ? -241.6 : -229.2;
-      const q = g.wall([a, v], [b, v]);
-      for (let i = 0; i < 9; i++) for (const y of [1.2, 4.3]) q.window('small', 3.5 + i * 4.9, y, 1.3, 1.5);
-    }
-    g.units([[-25.5, -235, 1.8, 2]], 6.5, 1);
-  }
-
   // east side
   {
     // tan office with a round-backed awning along the street and the south side
@@ -806,10 +480,13 @@ export function landmarks(town) {
   town.neon = lambert('#ffffff', 'plain', { emissive: '#3b1c9c' });
   school(town);
   shops(town);
+  civic(town);
+  avenue(town);
 }
 // what the scan took for a tree may have been a porch or a wall
 export const taken = (town, x, z) => {
   const [u, v] = into(SCHOOL, x, z);
   if (Math.abs(u) < 6 && ((v > -12 && v < 0) || (v > 160 && v < 178))) return true;
+  if (within(CIVIC_OPEN, x, z)) return true;
   return replaced(x, z) && !!town._touch({ x, y: groundAt(x, z) + 1.5, z }, 0.1);
 };

@@ -33,10 +33,10 @@ test('porches are marked open or closed in', () => {
   assert.ok(marks.length > 500 && marks.every((v) => v === 0 || v === 1));
 });
 
-test('the school and the shops built by hand replace what the scan had drawn', () => {
+test('the school, public buildings and shops built by hand replace what the scan had drawn', () => {
   const gone = map.buildings.filter((b) => replaced(b[5][0][1] / 10, b[5][0][2] / 10));
-  assert.equal(gone.length, 20);
-  assert.ok(gone.filter((b) => b[0] === 'big').length >= 10);
+  assert.equal(gone.length, 64);
+  assert.ok(gone.filter((b) => b[0] === 'big').length >= 30);
   assert.ok(!replaced(0, 0));
   assert.ok(pavement().every((v) => v.length === 8 && v.every(Number.isFinite)));
 });
