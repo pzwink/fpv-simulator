@@ -440,7 +440,7 @@ export class NeighborhoodWorld extends CampusWorld {
     const paints = [[0.62, 0.61, 0.57], [0.62, 0.61, 0.57], [0.55, 0.5, 0.38], [0.3, 0.33, 0.35], [0.2, 0.27, 0.32], [0.3, 0.34, 0.25], [0.47, 0.42, 0.33], [0.55, 0.47, 0.26], [0.38, 0.37, 0.35], [0.25, 0.1, 0.075]];
     const bricks = [[1.15, 1.0, 0.95], [0.95, 0.85, 0.85], [1.35, 1.35, 1.25], [0.8, 0.68, 0.66]];
     const roofs = [[0.075, 0.074, 0.076], [0.1, 0.097, 0.094], [0.055, 0.056, 0.06], [0.105, 0.083, 0.066], [0.085, 0.066, 0.055], [0.13, 0.125, 0.115]];
-    for (const [i, [type, yaw4, face, base10, foot10, list, tone, wall, stacks, kin]] of hood.buildings.entries()) {
+    for (const [i, [type, yaw4, face, base10, foot10, list, tone, wall, stacks, kin, age = 0, homes = 1]] of hood.buildings.entries()) {
       if (replaced(list[0][1] / 10, list[0][2] / 10)) continue; // built by hand
       const yaw = yaw4 / 1e4;
       const base = base10 / 10;
@@ -487,6 +487,13 @@ export class NeighborhoodWorld extends CampusWorld {
       const reach = (w) => lie(w).ahead + lie(w).thick - openDepth(w);
       const entry = wings.reduce((best, w) => (w !== main && w.open !== 1 && w.lo > 1.9 && Math.abs(doorAt - lie(w).along) < lie(w).width - 0.6 && reach(w) > reach(best) + 0.02 ? w : best), main);
       const doorDeep = reach(entry);
+      const lived = type === 'house' || homes > 1 || (type === 'big' && main.kind > 0 && main.a * main.b < 80); // people live here: lower storeys, smaller windows
+      // two families have a door at either end, a row of flats one every few windows
+      const twin = homes === 2 && lie(entry).width > 3.6;
+      const row = type === 'big' && homes > 3 && lie(entry).width > 6 && entry.hi < 11;
+      const doorway = (j, bays, middle) => (twin ? j === 0 || j === bays - 1 : row ? j % 3 === 1 : j === middle);
+      const shutters = type === 'house' && age === 2 && luck(17) < 0.55 ? pick([[0.012, 0.012, 0.014], [0.015, 0.035, 0.02], [0.02, 0.028, 0.05], [0.09, 0.02, 0.018]], 18) : null;
+      const frame = age === 3 && luck(19) < 0.6 ? [0.34, 0.34, 0.36] : undefined; // dark windows in new houses
       // is this spot on a wall of wing w hidden by another wing? Of two walls
       // in line the outer one shows, of two in one plane the first
       const hidden = (w, side, u, q, y, floor) => {
@@ -549,7 +556,7 @@ export class NeighborhoodWorld extends CampusWorld {
 
         // windows, storey by storey
         const garage = type === 'garage' || type === 'shed';
-        const high = type === 'big' ? 3.5 : 2.85;
+        const high = type === 'big' && !lived ? 3.5 : 2.85;
         for (let side = 0; side < 4; side++) {
           const [plane, from, to] = [[room[1], room[2], room[3]], [room[3], room[0], room[1]], [-room[0], room[2], room[3]], [-room[2], room[0], room[1]]][side];
           const l = to - from;
@@ -564,7 +571,7 @@ export class NeighborhoodWorld extends CampusWorld {
             } else if (l > 3 && luck(side + 20) < 0.4) this._picture(w, base, side, plane, (from + to) / 2, 1.1, 0.7, 0.9, 'window', 0);
             continue;
           }
-          const bays = Math.max(1, Math.round(l / (type === 'big' ? 3.4 : front ? 2.7 : 3.1)));
+          const bays = Math.max(1, Math.round(l / (type === 'big' && !lived ? 3.4 : front ? 2.7 : 3.1)));
           const step = l / bays;
           const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - lie(w).along - from) / step)));
           let seen = 0;
@@ -576,7 +583,7 @@ export class NeighborhoodWorld extends CampusWorld {
               const m = from + (j + 0.5) * step;
               if (y + 1.6 > Math.min(roofAt(w, ...at(m - 0.5)), roofAt(w, ...at(m + 0.5))) - 0.05) continue;
               any = true;
-              const door = front && w === entry && f === 0 && j === middle;
+              const door = front && w === entry && f === 0 && doorway(j, bays, middle);
               if (!clear(m, y, f) && !door) continue;
               if (door) {
                 this._picture(w, base, side, plane, m, Math.min(0.45, lift), 1.15, Math.min(2.2, w.lo - 0.1 - Math.min(0.45, lift)), 'door', luck(10) < 0.5 ? 0 : 1);
@@ -584,8 +591,14 @@ export class NeighborhoodWorld extends CampusWorld {
               }
               seen++;
               if (type === 'house' && !front && chance(i * 7 + j, side, f) < 0.2) continue;
-              const wide = type === 'big' ? 1.9 : front && f === 0 ? 1.5 : 0.98;
-              this._picture(w, base, side, plane, m, y, wide, 1.5, 'window', Math.floor(chance(i + j * 3, f + side * 5) * 4));
+              const wide = type === 'big' && !lived ? 1.9 : front && f === 0 ? (age === 2 ? 2 : 1.5) : 0.98;
+              this._picture(w, base, side, plane, m, y, wide, 1.5, 'window', Math.floor(chance(i + j * 3, f + side * 5) * 4), frame);
+              if (shutters && front)
+                for (const e of [-1, 1]) {
+                  const [u, q] = at(m + e * (wide / 2 + 0.2));
+                  const [x, z] = world(w, u, q);
+                  this.shell.box(this.trim, x, base + y + 0.75, z, side % 2 ? 0.34 : 0.1, 1.5, side % 2 ? 0.1 : 0.34, shutters, -yaw);
+                }
             }
             if (!any) break;
           }
@@ -599,16 +612,19 @@ export class NeighborhoodWorld extends CampusWorld {
           if (peak - eave > 1.9 && y + 1.3 < peak - 0.5 && clear(m, y)) this._picture(w, base, side, plane, m, y, 0.8, 1.15, 'window', 1);
         }
       }
-      if (type !== 'house') continue;
+      if (!lived || type === 'garage' || type === 'shed') continue;
       // steps to the door
       {
         const { along, width } = lie(entry);
         const bays = Math.max(1, Math.round((width * 2) / 2.7));
         const step = (width * 2) / bays;
-        const m = along + (Math.max(0, Math.min(bays - 1, Math.floor((doorAt - along + width) / step))) + 0.5) * step - width;
-        const [x, z] = world(main, ...frontAt(m, doorDeep + 0.6));
-        const g = Math.min(base, groundAt(x, z));
-        if (!porch) this._block(this.stone, x, g - 0.3, z, face % 2 ? 1.9 : 1.2, base + 0.42 - g + 0.3, face % 2 ? 1.2 : 1.9, [0.42, 0.4, 0.37], -yaw);
+        const middle = Math.max(0, Math.min(bays - 1, Math.floor((doorAt - along + width) / step)));
+        for (let j = 0; j < bays && !porch; j++) {
+          if (!doorway(j, bays, middle)) continue;
+          const [x, z] = world(main, ...frontAt(along + (j + 0.5) * step - width, doorDeep + 0.6));
+          const g = Math.min(base, groundAt(x, z));
+          this._block(this.stone, x, g - 0.3, z, face % 2 ? 1.9 : 1.2, base + 0.42 - g + 0.3, face % 2 ? 1.2 : 1.9, [0.42, 0.4, 0.37], -yaw);
+        }
       }
       // planting along the front
       for (let k = 0; k < 2 + Math.floor(luck(13) * 4); k++) {
@@ -621,7 +637,14 @@ export class NeighborhoodWorld extends CampusWorld {
       for (const [x10, z10, a10, b10, y10] of stacks) {
         const [x, z] = [x10 / 10, z10 / 10];
         const y = wings.reduce((m, w) => ((p) => (Math.abs(p[0]) < w.a && Math.abs(p[1]) < w.b ? Math.max(m, roofAt(w, ...p)) : m))(local(w, x, z)), 0);
-        this._block(type === 'big' ? this.metal : this.brick, x, base + y - 0.8, z, a10 / 10, y10 / 10 - y + 0.8, b10 / 10, type === 'big' ? [0.4, 0.41, 0.42] : [0.9, 0.8, 0.78], -yaw);
+        // one that stands out through a wall goes down to the ground
+        const outside = type === 'house' && [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([e, f]) => {
+          const [u, v] = [(e * a10) / 20, (f * b10) / 20];
+          const [cx, cz] = [x + u * Math.cos(yaw) - v * Math.sin(yaw), z + u * Math.sin(yaw) + v * Math.cos(yaw)];
+          return !wings.some((w) => (w === main || !openDepth(w)) && ((p) => Math.abs(p[0]) < w.a + 0.05 && Math.abs(p[1]) < w.b + 0.05 && w.lo > 1.9)(local(w, cx, cz)));
+        });
+        const from = outside ? foot - base : y - 0.8;
+        this._block(type === 'big' ? this.metal : this.brick, x, base + from, z, a10 / 10, y10 / 10 - from, b10 / 10, type === 'big' ? [0.4, 0.41, 0.42] : [0.9, 0.8, 0.78], -yaw);
         if (type === 'big') continue; // a machine, not a chimney
         this.shell.box(this.stone, x, base + y10 / 10 + 0.05, z, a10 / 10 + 0.13, 0.12, b10 / 10 + 0.13, [0.4, 0.39, 0.37], -yaw);
       }

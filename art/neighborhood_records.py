@@ -1,10 +1,12 @@
 """python neighborhood_records.py <records.json> <grid.npz> <image server> <extra.npz>
 
 Public records for neighborhood.py: building outlines, what the walls of each
-house are made of, and the colour of the ground and roofs from above.
+house are made of, how old it is, and the colour of the ground and roofs from above.
 records.json: {"outlines": [[ring, height or null]], "lots": [[ring, wall,
-storeys]]} with rings of [lat, lon]; wall 1 wood or vinyl, 2 brick, 3 stucco,
-4 stone, 11-15 one to five sixths of brick, 0 unknown. image server: an ArcGIS
+storeys, age, homes]]} with rings of [lat, lon]; wall 1 wood or vinyl, 2 brick, 3 stucco,
+4 stone, 11-15 one to five sixths of brick, 0 unknown; age 1 before 1940, 2 before
+1980, 3 later, 0 unknown; homes 1 one family, 2 two, 3 three, 4 a block of
+flats, 5 owned flats and rows. image server: an ArcGIS
 ImageServer with aerial pictures free for public use. The pictures are only
 averaged roof by roof; none ends up in the simulator.
 Needs numpy, pillow. Next step: neighborhood.py

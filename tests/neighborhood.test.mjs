@@ -65,7 +65,7 @@ test('the football field is clear and level', () => {
 
 test('every building is complete', () => {
   for (const b of map.buildings) {
-    assert.equal(b.length, 10);
+    assert.equal(b.length, 12); // the last two: how old, for how many families
     assert.ok(b[5].length > 0 && b[6] >= -1 && b[9] >= 0);
     for (const w of b[5]) assert.ok(w.every(Number.isFinite) && w[3] > 0 && w[4] > 0 && w[6] >= w[5]);
   }

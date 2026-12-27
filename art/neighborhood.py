@@ -257,7 +257,7 @@ for p, use, known in shapes:
     q, o = points(min(xs) - 4, max(xs) + 4, min(zs) - 4, max(zs) + 4); turn = lambda x, z: (x * co + z * si, -x * si + z * co)
     jobs.append((len(jobs), np.stack([*turn(q[:, 0], q[:, 2]), q[:, 1] - base], 1), o, ws, [turn(*a) for a in p], A, below(p, turn), bare(p, turn), turn(*nearest(c, named)[1]))); sites.append((p, use, known, c, A, yaw, ys))
 done = pickle.loads(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'neighborhood_roofs.py')], input=pickle.dumps(jobs), stdout=subprocess.PIPE, check=True).stdout)
-lots_ = [([here(q) for q in r], w, n) for r, w, n in records['lots']]
+lots_ = [([here(q) for q in r], w, (age, homes)) for r, w, _, age, homes in records['lots']]
 marks, places, yards = [], [], []
 if True:
     for (key, parts_, stacks, guessed, mark, extra_, looks, did), (p, use, known, c, A, yaw, ys) in zip(done, sites):
@@ -291,7 +291,7 @@ if True:
                 X, Z = np.meshgrid(gx[s_[1]] - x, gz[s_[0]] - zz); q.append(shade(rgb[s_][hit & (abs(X * co + Z * si) < a - .4) & (abs(-X * si + Z * co) < b - .4)]))
         stacks = [dm([(u * co - v * si, u * si + v * co), (a, b), (y, 0)])[:5] for u, v, a, b, y, n in stacks if kind == 'big' or y > main[6] / 10 - 1.2] if kind in ('house', 'big') else []
         tally['chimneys'] += len(stacks)
-        B.append([kind, round(yaw * 1e4), face, round((base_ - BASE) * 10), round((min(ys) - BASE) * 10), parts, tone, 0, stacks, len(B)]); places.append((c, A)); s_, hit = mask(p, 1); yards.append((s_, ndimage.binary_dilation(hit)))
+        B.append([kind, round(yaw * 1e4), face, round((base_ - BASE) * 10), round((min(ys) - BASE) * 10), parts, tone, 0, stacks, len(B), 0, 1]); places.append((c, A)); s_, hit = mask(p, 1); yards.append((s_, ndimage.binary_dilation(hit)))
         solid.append(p); tally[kind] += 1
         # a path from the front door, a drive to a garage the map gives none
         if kind == 'house' and near(c, -20) and d < 45:
@@ -302,11 +302,11 @@ if True:
         if kind == 'garage' and near(c, -20) and 5 < nearest(c, named + [w[0] for w in drives])[0] < 17:
             d, foot, i = nearest(c, named + [w[0] for w in drives]); roads.append(['drive', 28, dm([c, foot])])
 # what the walls are made of: the house is the largest building on its lot
-for r, wall, storeys in lots_:
+for r, wall, kept in lots_:
     if not near(r[0], 30): continue
     x0, x1, z0, z1 = min(a[0] for a in r), max(a[0] for a in r), min(a[1] for a in r), max(a[1] for a in r)
     on = [i for i, (c, A) in enumerate(places) if x0 < c[0] < x1 and z0 < c[1] < z1 and inside(np.array([c]), r)[0]]
-    if on: B[max(on, key=lambda i: places[i][1])][7] = wall; tally['wall known'] += 1
+    if on: B[max(on, key=lambda i: places[i][1])][7] = wall; B[max(on, key=lambda i: places[i][1])][10:] = kept; tally['wall known'] += 1
 # houses that share a wall share their paint
 mine = np.full(top.shape, -1, 'i4')
 for i, (s_, hit) in enumerate(yards):
