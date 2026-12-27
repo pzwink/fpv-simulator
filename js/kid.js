@@ -13,7 +13,8 @@ const REACH = 34;
 const LONG = 46;
 const outside = (u, v) => Math.hypot(u, v - Math.max(-LONG, Math.min(LONG, v))) - REACH;
 const POSTS = [[0, 56.9], [0, -56.9]];
-const PATH = [15, 27]; // half axes of his stroll round the launch pad
+const PATH = [7.5, 8.5]; // half axes of his stroll
+const AHEAD = 25; // its middle, in view from the launch pad
 const NEAR = 1.7; // the drone never gets closer than this
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -34,7 +35,7 @@ export class Runner {
     this.stride = 0;
   }
   along(a) {
-    return [Math.cos(a) * PATH[0], Math.sin(a) * PATH[1]];
+    return [Math.cos(a) * PATH[0], AHEAD + Math.sin(a) * PATH[1]];
   }
   go(state) {
     this.state = state;
@@ -70,11 +71,11 @@ export class Runner {
       if (this.time > 1.3) {
         this.book = null;
         // on from the nearest place of his round
-        this.round = Math.atan2(this.v / PATH[1], this.u / PATH[0]);
+        this.round = Math.atan2((this.v - AHEAD) / PATH[1], this.u / PATH[0]);
         this.go('walk');
       }
     } else {
-      const [u, v] = this.along(this.round + 0.12);
+      const [u, v] = this.along(this.round + 0.25);
       if (this.walkTo(dt, u, v, 1.15) < 2.4) this.round += (1.15 * dt) / Math.hypot(Math.sin(this.round) * PATH[0], Math.cos(this.round) * PATH[1]);
     }
     if (this.state !== 'run') this.look = 0;
