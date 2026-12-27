@@ -7,6 +7,7 @@ import { lambert } from './campus.js';
 import { groundAt } from './place.js';
 import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, FLAT, NAVY, RED, STONE, Site, TAR, WHITE, into, pictures } from './sites.js';
 import { AVENUE, AVENUE_PAVED, COLOURS, avenue } from './avenue.js';
+import { PARADE, PARADE_OPEN, PARADE_PAVED, parade } from './parade.js';
 import { CIVIC, CIVIC_OPEN, CIVIC_PAVED, civic } from './civic.js';
 
 const SCHOOL = [-10.2, 141.9, 0.0548];
@@ -19,6 +20,7 @@ const CLEAR = [
   [STREET, 21, 45, -111, -18],
   ...CIVIC,
   ...AVENUE,
+  ...PARADE,
 ];
 const within = (list, x, z) => list.some(([site, u0, u1, v0, v1]) => ((p) => p[0] > u0 && p[0] < u1 && p[1] > v0 && p[1] < v1)(into(site, x, z)));
 export const replaced = (x, z) => within(CLEAR, x, z);
@@ -26,7 +28,7 @@ export const replaced = (x, z) => within(CLEAR, x, z);
 export const known = (x, z) => COLOURS.find((q) => Math.hypot(x - q[0], z - q[1]) < q[2]);
 
 // paved from the shops to the kerb
-const PAVED = [...[[-2.6, 9, -103, 72], [0, 9, -158, -114], [15, 25, -88, -18], [15, 29, -112, -94]].map((q) => [STREET, ...q]), ...CIVIC_PAVED, ...AVENUE_PAVED];
+const PAVED = [...[[-2.6, 9, -103, 72], [0, 9, -158, -114], [15, 25, -88, -18], [15, 29, -112, -94]].map((q) => [STREET, ...q]), ...CIVIC_PAVED, ...AVENUE_PAVED, ...PARADE_PAVED];
 export const pavement = () =>
   PAVED.map(([[x, z, yaw], u0, u1, v0, v1]) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].flatMap(([u, v]) => [(x + u * Math.cos(yaw) - v * Math.sin(yaw)) * 10, (z + u * Math.sin(yaw) + v * Math.cos(yaw)) * 10]));
 
@@ -482,11 +484,12 @@ export function landmarks(town) {
   shops(town);
   civic(town);
   avenue(town);
+  parade(town);
 }
 // what the scan took for a tree may have been a porch or a wall
 export const taken = (town, x, z) => {
   const [u, v] = into(SCHOOL, x, z);
   if (Math.abs(u) < 6 && ((v > -12 && v < 0) || (v > 160 && v < 178))) return true;
-  if (within(CIVIC_OPEN, x, z)) return true;
+  if (within([...CIVIC_OPEN, ...PARADE_OPEN], x, z)) return true;
   return replaced(x, z) && !!town._touch({ x, y: groundAt(x, z) + 1.5, z }, 0.1);
 };

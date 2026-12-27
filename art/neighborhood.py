@@ -436,5 +436,10 @@ H = s[np.ix_(j, i)] - BASE
 U, V = np.meshgrid(*[(np.arange(side) - (side - 1) / 2) * CELL + m for m in MID]); H *= np.clip(np.hypot(np.maximum(abs(U * .998 + V * .062) - 41, 0), np.maximum(abs(-U * .062 + V * .998) - 88, 0)) / 12, 0, 1)  # field and track are level
 data = {'note': '(c) OpenStreetMap contributors, ODbL 1.0; elevation: USGS 3DEP', 'mid': MID, 'side': side, 'cell': CELL, 'high': [round(float(v) * 100) for v in H.ravel()],
         'roads': roads, 'lots': lots, 'pools': pools, 'courts': courts, 'rails': rails, 'buildings': B, 'cars': cars, 'wires': wires, 'trees': trees}
+# ---------- walls and ridges as high as this are the crown of a tree over a house ----------
+for b in data['buildings']:
+    if b[0] == 'big': continue
+    b[5] = [w for i, w in enumerate(b[5]) if i == 0 or w[6] <= 125]
+    if b[5][0][6] > 125: b[5][0][5:7] = [22, 34] if b[0] == 'shed' else [54, 82]
 json.dump(data, open(out + '/neighborhood.json', 'w'), separators=(',', ':'))
 print('ground', H.min(), H.max(), 'at the pad', H[(side - 1) // 2 - round(MID[1] / 4), (side - 1) // 2 - round(MID[0] / 4)], 'roads', len(roads), 'lots', len(lots), 'bytes', len(json.dumps(data, separators=(',', ':'))))

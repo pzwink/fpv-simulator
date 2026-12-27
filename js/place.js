@@ -20,7 +20,7 @@ export const NTU = PLACE === 'ntu';
 export const OHIO = PLACE === 'ohio';
 export const WIDE = F1 || NTU || OHIO; // more than a kilometre across
 // circle the pilot has to stay in, and the square covered by the baked map
-export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : OHIO ? { x: -292, z: 349, r: 670 } : { x: 0, z: 0, r: 250 };
+export const BOUNDS = F1 ? { x: 137, z: -218, r: 600 } : NTU ? { x: 34, z: 13, r: 690 } : OHIO ? { x: -292, z: 349, r: 678 } : { x: 0, z: 0, r: 250 };
 // how far out a spot is: in the neighbourhood the boundary is a rounded square,
 // so that the corners of the map can be flown as well
 export const away = OHIO

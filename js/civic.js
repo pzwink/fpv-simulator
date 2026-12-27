@@ -1,5 +1,5 @@
 // Public buildings and churches of the Ohio neighbourhood, modelled by hand:
-// the library with its open-air stage, the old town hall and two churches.
+// the library with its open-air stage, the old town hall, two churches and a tower of flats.
 import { groundAt } from './place.js';
 import { ACROSS, ALONG, BLACK, BUFF, CREAM, DARK, RED, STONE, TAR, WHITE, placed } from './sites.js';
 
@@ -9,7 +9,10 @@ const NAVE = [360, -68, 0.0551];
 const PARISH = [352, -40, 0.07];
 const CHAPEL = [-797, 306, 0.0582];
 
+const TOWER = [-101, 970, -0.5413];
+const GARDEN = [-161.3, 434.7, 0.046]; // courtyard of the flats, not a building
 export const CIVIC = [
+  [TOWER, -40, 36, -14, 14], [GARDEN, -3, 3, -3, 3],
   [LIBRARY, -30, 30, -22, 25],
   [LIBRARY, 34, 43, -8, 9], // the stage
   [LIBRARY, 35, 46, 18, 25], // where books are handed out to drivers
@@ -17,13 +20,14 @@ export const CIVIC = [
   [NAVE, -23, 22, -13, 13],
 ];
 export const CIVIC_PAVED = [
+  [TOWER, -5, 3, -38, -8],
   [LIBRARY, 3.5, 10.5, -30, -20], [LIBRARY, -29, 42, 20, 24], [LIBRARY, 29.6, 33, -26, 24], [LIBRARY, 33, 43, 7, 22],
   [HALL, -24, -18, -5.5, 5], [HALL, -5.5, -0.8, -29, -21],
   [NAVE, -31, -21, -2.5, 2.5],
   [CHAPEL, -24, -16, -1.2, 1.8],
 ];
 // no trees here, whatever the scan saw then: the stage, the main doors, the lit front
-export const CIVIC_OPEN = [[LIBRARY, 31, 47, -9, 24], [LIBRARY, 1, 13, -30, -16], [HALL, -8, 2, -30, -20], [NAVE, -34, -20, -6, 6], [CHAPEL, -28, -15, -5, 6]];
+export const CIVIC_OPEN = [[TOWER, -38, 34, -11, 15], [TOWER, -7, 5, -37, -9], [LIBRARY, 31, 47, -9, 24], [LIBRARY, 1, 13, -30, -16], [HALL, -8, 2, -30, -20], [NAVE, -34, -20, -6, 6], [CHAPEL, -28, -15, -5, 6]];
 const MEMBRANE = [0.62, 0.61, 0.58]; // pale flat roofs
 const SLATE = [0.2, 0.205, 0.21];
 const BRICK = [1.25, 0.85, 0.72];
@@ -364,4 +368,50 @@ export function civic(town) {
   townHall(town);
   bow(town);
   gableChurch(town);
+  tower(town);
+}
+
+// 22 storeys of flats: brick between brick fins, pale floors, balconies here and there
+function tower(town) {
+  const { brick, trim, stone, metal } = town;
+  const g = placed(town, TOWER, [[-1, -9], [-20, -9]], 0.1);
+  const [BROWN, PALE, FLOORS, H] = [[1.5, 1.72, 1.6], [0.62, 0.61, 0.57], 22, 2.87];
+  const [u0, u1, v0, v1, top] = [-36.3, 30.6, -8.6, 12.3, FLOORS * H];
+  g.flat(u0, u1, v0, v1, top, top, 1.1, brick, BROWN, PALE, [0.4, 0.4, 0.39]);
+  g.box(brick, u0 - 0.1, u1 + 0.1, -9, -1, v0 - 0.1, v1 + 0.1, BROWN, true);
+  g.flat(-32.4, 24.6, -3.6, 6.6, 69.6, 69.6, 0.3, brick, BROWN, PALE, [0.15, 0.15, 0.155]);
+  g.units([[-24, 1, 3, 3], [-6, 0, 2, 2], [4, 2, 2.4, 2], [16, 1, 3, 3]], 69.6, 1.6);
+  const { n, s, e, w } = g.sides(u0, u1, v0, v1);
+  const BAYS = 11;
+  for (const [q, side] of [[n, 0], [s, 5]]) {
+    const b = q.l / BAYS;
+    for (let i = 0; i <= BAYS; i++) q.box(brick, i * b - 0.22, i * b + 0.22, -8, top + 0.4, 0, 0.85, BROWN.map((c) => c * 0.8));
+    for (let f = 0; f < FLOORS; f++) {
+      q.box(trim, 0, q.l, f * H - 0.12, f * H + 0.12, 0, 0.1, PALE);
+      for (let i = 0; i < BAYS; i++) {
+        const m = (i + 0.5) * b;
+        const left = i % 2 ? 1 : -1;
+        const out = f > 0 && (f * 5 + i * 3 + side + (i % 3) * (f >> 2)) % 7 < 3;
+        if (!f && !side && Math.abs(i - 5) < 2) continue;
+        q.pic('glass', m + left * b * 0.2, f * H + (out ? 0.12 : 0.75), b * (out ? 0.5 : 0.42), out ? 2.3 : 1.6, 0.05);
+        if (!out) continue;
+        q.box(stone, m - b / 2 + 0.22, m + b / 2 - 0.22, f * H - 0.14, f * H + 0.08, 0, 1.6, PALE);
+        q.box(trim, m - b / 2 + 0.22, m + b / 2 - 0.22, f * H - 0.14, f * H + 0.72, 1.5, 1.62, PALE);
+        q.box(metal, m - b / 2 + 0.22, m + b / 2 - 0.22, f * H + 1.02, f * H + 1.08, 1.53, 1.59, DARK);
+      }
+    }
+    q.box(trim, 0, q.l, top + 0.4, top + 1.15, 0, 0.9, PALE);
+    const [a, z] = [q.at(0, 0), q.at(q.l, 1.62)];
+    g.solid(Math.min(a[0], z[0]), Math.max(a[0], z[0]), H - 0.2, top, Math.min(a[1], z[1]), Math.max(a[1], z[1]));
+  }
+  for (const q of [e, w]) {
+    q.rows('glass', 2, Array.from({ length: FLOORS }, (_, f) => f * H + 0.8), 1.3, 1.5, { sill: false });
+    for (let f = 0; f < FLOORS; f++) q.box(trim, 0, q.l, f * H - 0.12, f * H + 0.12, 0, 0.06, PALE);
+    q.box(brick, q.l / 2 - 2, q.l / 2 + 2, -8, top + 1, 0, 1.6, BROWN.map((c) => c * 0.85), true);
+  }
+  // covered way to the turning circle
+  g.box(trim, -4.6, 2.6, 3, 3.9, -24, v0, [0.05, 0.045, 0.04], true);
+  g.box(trim, -6.6, 4.6, 3.1, 4.1, -36, -24, [0.05, 0.045, 0.04], true);
+  for (const [u, v] of [[-6, -35.4], [4, -35.4], [-6, -24.6], [4, -24.6], [-4.2, -14], [2.2, -14]]) g.box(brick, u - 0.45, u + 0.45, -4, 3.1, v - 0.45, v + 0.45, BROWN, true);
+  n.pic('glass', n.l - 35.3, 0.05, 6.4, 2.7, 0.06);
 }

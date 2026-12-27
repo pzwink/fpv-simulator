@@ -916,6 +916,8 @@ export function avenue(town) {
 // colours of buildings that keep their shape from the scan, as they are known
 // from old surveys and photographs: [x, z, reach, wall, colour, roof]
 export const COLOURS = [
+  [-522.6, -300.1, 3, 'stucco', [0.6, 0.5, 0.36], [0.33, 0.17, 0.08]], // cottage with a tiled roof
+  [-12.3, -326.7, 3, 'siding', [0.55, 0.57, 0.58], [0.35, 0.42, 0.47]],
   [227.9, -34.7, 3, 'stucco', [0.5, 0.505, 0.51], null], // new flats behind the shops, pale cladding
   [230.1, -103.3, 3, 'stucco', [0.5, 0.505, 0.51], null],
   [-793, 358, 6, 'brick', BUFF.map((q) => q * 0.8), [0.12, 0.16, 0.13]],
