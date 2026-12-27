@@ -2,7 +2,7 @@
 // github.com/gladiusxosmium/DJI-RC-N3-Joystick_MACOS/blob/main/dji_rcn3_gui.py
 // github.com/iTzFrancesco/dji-rcn1c-flight-deck/blob/main/docs/protocollo-rcn1c.md
 export const masks = { fn: 0x02, camera: 0x04, shutter: 0x60, rth: 0x80 };
-export const names = { fn: 'Fn 自訂鍵', camera: '切換鍵', shutter: '快門鍵', rth: '返航鍵' };
+export const names = { fn: 'Fn button', camera: 'Photo/video switch', shutter: 'Shutter', rth: 'Return to home' };
 export const defaults = {
   fn: 'gimbal',
   fnHold: 'view',
@@ -24,22 +24,22 @@ export function loadRemoteMap(settings) {
   settings.remoteMap = map;
 }
 export const actions = {
-  off: '不使用',
-  gimbal: '回正／俯拍',
-  view: '切換視角',
-  camera: '拍照／錄影',
-  shutter: '快門／錄影',
-  brake: '煞車懸停',
-  home: '模擬返航／取消',
-  land: '輔助降落／取消',
-  pause: '暫停／繼續',
-  rewind: '回溯 5 秒',
-  restart: '重新練習',
-  hud: '切換儀表',
-  trail: '切換軌跡',
-  modeC: 'C 平穩',
-  modeN: 'N 一般',
-  modeS: 'S 運動',
+  off: 'Not used',
+  gimbal: 'Camera level / down',
+  view: 'Change view',
+  camera: 'Photo / video mode',
+  shutter: 'Shutter / record',
+  brake: 'Brake and hover',
+  home: 'Return to home / cancel',
+  land: 'Assisted landing / cancel',
+  pause: 'Pause / continue',
+  rewind: 'Rewind 5 seconds',
+  restart: 'Restart exercise',
+  hud: 'Toggle flight data',
+  trail: 'Toggle trail',
+  modeC: 'C Cine',
+  modeN: 'N Normal',
+  modeS: 'S Sport',
 };
 export function packetCRC(bytes) {
   let crc = 0x3692;

@@ -13,20 +13,20 @@ export class Capture {
     return this.recording
       ? '🔴 REC ' + Math.floor((performance.now() - this.start) / 1000) + ' s'
       : this.video
-        ? '錄影'
-        : '拍照';
+        ? 'Video'
+        : 'Photo';
   }
   toggle() {
     if (this.recording) {
-      this.flash('請先按快門停止錄影');
+      this.flash('Press the shutter to stop recording first');
       return;
     }
     this.video = !this.video;
-    this.flash('已切換至' + this.label);
+    this.flash('Switched to ' + this.label);
   }
   add(blob, ext) {
     if (!blob?.size) {
-      this.flash('無法擷取，請重試');
+      this.flash('Capture failed, please try again');
       return;
     }
     const a = document.createElement('a'),
@@ -34,8 +34,8 @@ export class Capture {
       del = document.createElement('button');
     a.href = URL.createObjectURL(blob);
     a.download = 'Neo-' + Date.now() + '.' + ext;
-    a.textContent = '儲存 ' + ext.toUpperCase() + ' · ' + new Date().toLocaleTimeString();
-    del.textContent = '移除';
+    a.textContent = 'Save ' + ext.toUpperCase() + ' · ' + new Date().toLocaleTimeString();
+    del.textContent = 'Remove';
     del.onclick = () => {
       URL.revokeObjectURL(a.href);
       row.remove();
@@ -43,7 +43,7 @@ export class Capture {
     row.className = 'row';
     row.append(a, del);
     document.getElementById('captures').prepend(row);
-    this.flash('已擷取 · 在設定的「遙控器按鍵與撥桿」儲存');
+    this.flash('Captured · save it in Settings under “Remote buttons and switch”');
   }
   shutter() {
     if (!this.video) {
@@ -70,10 +70,10 @@ export class Capture {
       recorder.start(1000);
       this.start = performance.now();
       this.recorder = recorder;
-      this.flash('錄影中 · 再按快門停止');
+      this.flash('Recording · press the shutter again to stop');
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
-      this.flash('無法錄影，請確認瀏覽器支援畫布錄影');
+      this.flash('Cannot record. Check that your browser supports canvas recording');
     }
   }
   afterDraw() {

@@ -610,7 +610,7 @@ export class CampusWorld extends World {
   _touch(p, r, bulky = false) {
     for (const q of this.cells.get(Math.floor(p.x / HASH) * 4096 + Math.floor(p.z / HASH)) ?? []) {
       if (q.ball) {
-        if (!bulky && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2 < (q.ball + r) ** 2) return '撞到樹了';
+        if (!bulky && (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2 < (q.ball + r) ** 2) return 'Hit a tree';
         continue;
       }
       const v = Math.max(0, q.y0 - p.y, p.y - (q.slope ? q.y1 + 40 : q.y1));
@@ -621,14 +621,14 @@ export class CampusWorld extends World {
           const d = Math.min(toEdge(p.x, p.z, q.p), ...q.holes.map((h) => toEdge(p.x, p.z, h)));
           if (into) {
             // under or on a tiled roof
-            if (p.y - r * 1.14 < q.y1 + Math.min(q.top, d * q.slope)) return '撞到屋頂';
-          } else if (p.y < q.y1 + r && d * d + v * v < r * r) return '撞到建築物';
+            if (p.y - r * 1.14 < q.y1 + Math.min(q.top, d * q.slope)) return 'Hit a roof';
+          } else if (p.y < q.y1 + r && d * d + v * v < r * r) return 'Hit a building';
         } else if (q.water) {
-          if (!bulky) return '掉進湖裡';
-        } else return '撞到建築物';
+          if (!bulky) return 'Fell into the lake';
+        } else return 'Hit a building';
       } else if (q.a) {
-        if ((!bulky || q.big) && toLine(p.x, p.z, q.a, q.b) < q.t + r) return '撞到障礙物';
-      } else if (!bulky && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (q.r + r) ** 2) return '撞到障礙物';
+        if ((!bulky || q.big) && toLine(p.x, p.z, q.a, q.b) < q.t + r) return 'Hit an obstacle';
+      } else if (!bulky && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (q.r + r) ** 2) return 'Hit an obstacle';
     }
     return false;
   }

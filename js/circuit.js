@@ -127,7 +127,7 @@ export class CircuitWorld extends World {
     return false;
   }
   collides(p, r) {
-    return super.collides(p, r) || (this._touch(p, r) ? '撞到障礙物' : false);
+    return super.collides(p, r) || (this._touch(p, r) ? 'Hit an obstacle' : false);
   }
   bulky(p, r) {
     return this._touch(p, r, 0.25);
@@ -470,7 +470,7 @@ export class CircuitWorld extends World {
       });
     const kinds = [
       board('NEO FPV', '#12161c', '#61ffdc'),
-      board('練習場', '#f2c94c', '#14171c'),
+      board('PRACTICE', '#f2c94c', '#14171c'),
       board('INTERLAGOS', '#1c6b3a', '#f4e04a'),
       board('FLY SAFE', '#1f4fa3', '#ffffff'),
       board('SÃO PAULO', '#eceae4', '#b3201a'),

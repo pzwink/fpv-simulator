@@ -464,33 +464,33 @@ export class World {
   // Returns a reason string if a sphere at p with radius r hits anything solid.
   collides(p, r) {
     for (const w of this.water) {
-      if (p.y < (w.y ?? 0) + r + 0.08 && Math.hypot(p.x - w.x, p.z - w.z) < w.r) return '掉進湖裡';
+      if (p.y < (w.y ?? 0) + r + 0.08 && Math.hypot(p.x - w.x, p.z - w.z) < w.r) return 'Fell into the lake';
     }
     for (const sph of this.spheres) {
-      if ((p.x - sph.x) ** 2 + (p.y - sph.y) ** 2 + (p.z - sph.z) ** 2 < (sph.r + r) ** 2) return '撞到障礙物';
+      if ((p.x - sph.x) ** 2 + (p.y - sph.y) ** 2 + (p.z - sph.z) ** 2 < (sph.r + r) ** 2) return 'Hit an obstacle';
     }
     for (const b of this.dynamicBoxes) {
-      if (p.x > b.min.x - r && p.x < b.max.x + r && p.y > b.min.y - r && p.y < b.max.y + r && p.z > b.min.z - r && p.z < b.max.z + r) return '被車撞了';
+      if (p.x > b.min.x - r && p.x < b.max.x + r && p.y > b.min.y - r && p.y < b.max.y + r && p.z > b.min.z - r && p.z < b.max.z + r) return 'Hit by a car';
     }
     for (const sg of this.segments) {
       if (Math.abs(p.z - sg.a.z) > 1 || p.x < Math.min(sg.a.x, sg.b.x) - 1 || p.x > Math.max(sg.a.x, sg.b.x) + 1) continue;
       const abx = sg.b.x - sg.a.x, aby = sg.b.y - sg.a.y, abz = sg.b.z - sg.a.z;
       const t = Math.max(0, Math.min(1, ((p.x - sg.a.x) * abx + (p.y - sg.a.y) * aby + (p.z - sg.a.z) * abz) / (abx * abx + aby * aby + abz * abz)));
       const dx = p.x - (sg.a.x + abx * t), dy = p.y - (sg.a.y + aby * t), dz = p.z - (sg.a.z + abz * t);
-      if (dx * dx + dy * dy + dz * dz < (sg.r + r) ** 2) return '撞到電線';
+      if (dx * dx + dy * dy + dz * dz < (sg.r + r) ** 2) return 'Hit a power line';
     }
     for (const d of this.discs) {
-      if (Math.abs(p.z - d.z) < d.thick + r && Math.hypot(p.x - d.x, p.y - d.y) < d.r + r) return '被風車葉片打到';
+      if (Math.abs(p.z - d.z) < d.thick + r && Math.hypot(p.x - d.x, p.y - d.y) < d.r + r) return 'Hit by a windmill blade';
     }
     for (const b of this.boxes) {
       const cx = Math.max(b.min.x, Math.min(p.x, b.max.x));
       const cy = Math.max(b.min.y, Math.min(p.y, b.max.y));
       const cz = Math.max(b.min.z, Math.min(p.z, b.max.z));
-      if ((p.x - cx) ** 2 + (p.y - cy) ** 2 + (p.z - cz) ** 2 < r * r) return '撞到障礙物';
+      if ((p.x - cx) ** 2 + (p.y - cy) ** 2 + (p.z - cz) ** 2 < r * r) return 'Hit an obstacle';
     }
     for (const c of this.cylinders) {
       if (p.y < c.y0 - r || p.y > c.y1 + r) continue;
-      if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < (c.r + r) ** 2) return '撞到障礙物';
+      if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < (c.r + r) ** 2) return 'Hit an obstacle';
     }
     for (const g of this.gates) {
       const dx = p.x - g.center.x;
@@ -507,7 +507,7 @@ export class World {
           Math.abs(lx - b.cx) < b.hx + r &&
           Math.abs(ly - b.cy) < b.hy + r &&
           Math.abs(lz) < b.hz + r
-        ) return '撞到圈';
+        ) return 'Hit a gate';
       }
     }
     return false;

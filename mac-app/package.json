@@ -1,8 +1,8 @@
 {
   "name": "neo-fpv",
-  "productName": "Neo FPV 練習場",
+  "productName": "Neo FPV Practice Field",
   "version": "1.0.0",
-  "description": "Neo FPV 練習場 Mac App",
+  "description": "Neo FPV Practice Field Mac App",
   "main": "main.js",
   "private": true,
   "scripts": {

@@ -481,12 +481,12 @@ export class RaceTrack {
     this.group.userData.moving = true;
     scene.add(this.group);
     const liveries = [
-      ['紅車', '#d42b2b', '#ffd23f', 7],
-      ['藍車', '#1f5fd1', '#ffffff', 23],
-      ['黃車', '#f2c418', '#1a1a1a', 11],
-      ['綠車', '#16a05a', '#ffffff', 4],
-      ['白車', '#eef0f2', '#e53935', 88],
-      ...(F1 ? [['橘車', '#f07a13', '#15325c', 14], ['黑車', '#1b1d22', '#38d6c4', 31], ['粉車', '#e78ab4', '#2a49c9', 10]] : []),
+      ['Red', '#d42b2b', '#ffd23f', 7],
+      ['Blue', '#1f5fd1', '#ffffff', 23],
+      ['Yellow', '#f2c418', '#1a1a1a', 11],
+      ['Green', '#16a05a', '#ffffff', 4],
+      ['White', '#eef0f2', '#e53935', 88],
+      ...(F1 ? [['Orange', '#f07a13', '#15325c', 14], ['Black', '#1b1d22', '#38d6c4', 31], ['Pink', '#e78ab4', '#2a49c9', 10]] : []),
     ];
     this.cars = liveries.map(([name, body, accent, number], i) => {
       const car = { name, number, color: body, ...raceCar(body, accent, number) };

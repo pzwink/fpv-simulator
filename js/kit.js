@@ -13,7 +13,7 @@ export const photo = {}; // name -> { c, n } or a plain texture
 
 async function readModels(name) {
   const res = await fetch(at(name + '.bin'));
-  if (!res.ok) throw new Error('缺少模型檔 ' + name);
+  if (!res.ok) throw new Error('Missing model file ' + name);
   adopt(await res.arrayBuffer());
 }
 // registers every model of one file

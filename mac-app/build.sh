@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds "Neo FPV 練習場.app" from the simulator in the parent folder.
+# Builds "Neo FPV Practice Field.app" from the simulator in the parent folder.
 # Usage: bash build.sh            (run again after changing the simulator)
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
 SRC="$(cd .. && pwd)"
-NAME="Neo FPV 練習場"
+NAME="Neo FPV Practice Field"
 APP="$HERE/dist.noindex/$NAME.app"
 ELECTRON="$HERE/node_modules/electron/dist/Electron.app"
 VERSION="$(node -p "require('./package.json').version")"
@@ -47,10 +47,10 @@ set_key CFBundleShortVersionString "$VERSION"
 set_key CFBundleVersion "$VERSION"
 set_key LSApplicationCategoryType "public.app-category.simulation-games"
 # Chromium also scans Bluetooth serial ports when listing ports. Without
-# these keys macOS kills the app the moment 連接 RC-N3 is pressed.
-set_key NSBluetoothAlwaysUsageDescription "用來列出可連線的遙控器序列埠（RC-N3 走 USB，不需要藍牙）。"
-set_key NSLocalNetworkUsageDescription "雙人連線時，用來直接連到同一個 Wi-Fi 裡對方的電腦。"
-set_key NSBluetoothPeripheralUsageDescription "用來列出可連線的遙控器序列埠（RC-N3 走 USB，不需要藍牙）。"
+# these keys macOS kills the app the moment Connect remote is pressed.
+set_key NSBluetoothAlwaysUsageDescription "Used to list the serial ports a remote can connect to (the remote uses USB, not Bluetooth)."
+set_key NSLocalNetworkUsageDescription "Used in two-player mode to connect directly to the other computer on the same Wi-Fi."
+set_key NSBluetoothPeripheralUsageDescription "Used to list the serial ports a remote can connect to (the remote uses USB, not Bluetooth)."
 
 echo "5/5 sign (ad hoc, for this Mac)"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1

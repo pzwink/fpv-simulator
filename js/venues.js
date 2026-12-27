@@ -290,7 +290,7 @@ export function canyonVenue(world, gates, start) {
   const g0 = gates[0];
   const gl = gates[gates.length - 1];
   const d = new THREE.Vector3(g0.x - gl.x, 0, g0.z - gl.z).normalize();
-  v.arch(g0.x - d.x * 6, g0.z - d.z * 6, Math.atan2(-d.x, -d.z), 9, '起點 START', '#2f8cff');
+  v.arch(g0.x - d.x * 6, g0.z - d.z * 6, Math.atan2(-d.x, -d.z), 9, 'START', '#2f8cff');
   v.cones('#f2f2f2', 6);
   v.tent(-104, -36, '#2f8cff');
   v.tent(-104, -28, '#f2f2f2');
@@ -408,7 +408,7 @@ export function eightVenue(world, points, poles) {
     }
   // barriers around the flying area, tents and flags
   v.barrier(cx - 38, cz + 21, cx + 38, cz + 21, 'NEO FPV CUP', '#1d3557');
-  v.barrier(cx - 38, cz - 21, cx + 38, cz - 21, '安全飛行 FLY SAFE', '#e8304a');
+  v.barrier(cx - 38, cz - 21, cx + 38, cz - 21, 'FLY SAFE', '#e8304a');
   v.crowd(cx - 36, cz - 25, cx + 36, cz - 22.5, 70, r);
   for (const [x, col] of [[-30, '#e8304a'], [-24, '#ffffff'], [24, '#2f8cff'], [30, '#f2c230']]) v.tent(cx + x, cz - 28, col);
   for (let x = -36; x <= 36; x += 8) v.flag(cx + x, cz + 23.5, x % 16 ? '#f2c230' : '#e8304a');

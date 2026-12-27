@@ -70,12 +70,12 @@ export class DjiRemote {
   }
 
   async _connect() {
-    if (!DjiRemote.supported()) throw new Error('這個瀏覽器不支援 Web Serial，請用桌面版 Chrome 或 Edge。');
+    if (!DjiRemote.supported()) throw new Error('This browser does not support Web Serial. Use Chrome or Edge on a desktop computer.');
     let port;
     try {
       port = await navigator.serial.requestPort({ filters: [{ usbVendorId: DJI_VENDOR_ID }] });
     } catch (e) {
-      throw new Error('沒有選擇連接埠。');
+      throw new Error('No port was selected.');
     }
     try {
       await this._open(port);
@@ -123,8 +123,8 @@ export class DjiRemote {
     } catch (e) {
       // Usually another program already has the port open
       throw new Error(
-        '無法開啟遙控器連接埠，通常是被其他程式佔用了。請關掉：Chrome 裡開著的練習場網頁、FPV Festival、或另一個開著的練習場 App。' +
-          '還是不行就拔掉 USB 線、遙控器關機再開機，重新接上後再按「連接 RC-N3」。（' + e.message + '）',
+        'Could not open the remote’s port. Another program is probably using it. Close any other tab with this simulator, DJI Assistant 2, other simulators, or another copy of this app. ' +
+          'If that does not help, unplug the USB cable, switch the remote off and on, plug it back in and press “Connect remote” again. (' + e.message + ')',
       );
     }
     this.port = port;
@@ -143,7 +143,7 @@ export class DjiRemote {
     this._loopDone = this._readLoop(port, ++this._gen);
   }
 
-  // Called when the user presses 中斷 (and before opening a port). An
+  // Called when the user presses Disconnect (and before opening a port). An
   // intentional disconnect may fall back to the keyboard; an unplugged
   // cable does not come through here, so the game pauses instead.
   disconnect() {

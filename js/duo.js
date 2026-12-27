@@ -14,12 +14,12 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const nums = (list, n) => Array.isArray(list) && list.length === n && list.every(Number.isFinite);
 const clock = (t) => (t == null ? '--:--.--' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 const MSG = {
-  waiting: ['房間已開，把代碼給對方。', ''],
-  calling: ['連線中…', ''],
-  'meet-lost': ['連不上配對服務，重試中… 請確認網路。', 'bad'],
-  nobody: ['找不到這個房間。請確認代碼，並請對方不要關掉畫面。', 'bad'],
-  full: ['這個房間已經有人了。', 'bad'],
-  blocked: ['找到對方了，但網路擋住直接連線。兩台接同一個 Wi-Fi，或改用手機熱點再試。', 'bad'],
+  waiting: ['Room open. Give the code to the other player.', ''],
+  calling: ['Connecting…', ''],
+  'meet-lost': ['Cannot reach the pairing service, retrying… Check your connection.', 'bad'],
+  nobody: ['Room not found. Check the code and ask the other player to keep the page open.', 'bad'],
+  full: ['This room is already full.', 'bad'],
+  blocked: ['Found the other player, but the network blocks a direct connection. Put both computers on the same Wi-Fi, or try a phone hotspot.', 'bad'],
 };
 
 // What is shown = where the other side should be by now + a rest that dies away.
@@ -123,7 +123,7 @@ export class Duo {
       this.begin('drive');
       this.closePanel();
     };
-    $('duoLeave').onclick = () => this.leave('已離開雙人模式。');
+    $('duoLeave').onclick = () => this.leave('You left two-player mode.');
     $('duoSwap').onclick = () => {
       this.link?.tell({ k: 'swap' });
       this.begin(this.driving ? 'fly' : 'drive');
@@ -132,9 +132,9 @@ export class Duo {
     $('duoCopy').onclick = async () => {
       try {
         await navigator.clipboard.writeText(this.link.code);
-        this.say('代碼已複製。');
+        this.say('Code copied.');
       } catch {
-        this.say('無法複製，請直接唸給對方。');
+        this.say('Could not copy. Read it out to the other player.');
       }
     };
     this._show();
@@ -159,7 +159,7 @@ export class Duo {
     $('duoCodeRow').hidden = !link?.hosting;
     $('duoBig').textContent = link?.hosting ? link.code : '';
     $('duoSwap').hidden = !link?.open;
-    $('duoNow').textContent = this.role ? (this.driving ? '你在開車' : '你在飛飛機') : '';
+    $('duoNow').textContent = this.role ? (this.driving ? 'You are driving' : 'You are flying') : '';
   }
 
   // ---------- room ----------
@@ -172,7 +172,7 @@ export class Duo {
   }
   join(code) {
     code = cleanCode(code);
-    if (code.length !== 6) return this.say('代碼是 6 個英文字母或數字。', 'bad');
+    if (code.length !== 6) return this.say('The code is 6 letters or digits.', 'bad');
     this.leave();
     this._connect();
     this.link.join(code);
@@ -201,7 +201,7 @@ export class Duo {
     link.onClose = () => {
       if (link !== this.link) return;
       this.live = false;
-      this.say(link.hosting ? '對方斷線了，等對方回來…' : '斷線了，重新連線中…', 'bad');
+      this.say(link.hosting ? 'The other player disconnected. Waiting for them to return…' : 'Disconnected, reconnecting…', 'bad');
       this._show();
     };
     link.onMessage = (m) => link === this.link && this._message(m);
@@ -225,12 +225,12 @@ export class Duo {
     if (m.k === 'hello') {
       if (m.v !== PROTO) {
         this.leave();
-        return this.say('兩台電腦的版本不同，請都更新到最新版。', 'bad');
+        return this.say('The two computers have different versions. Update both to the latest.', 'bad');
       }
       if (!this.link.hosting) {
         if (['field', 'f1'].includes(m.place) && m.place !== this.place) {
           sessionStorage.setItem('duoCode', this.link.code);
-          this.say('換到對方的場地…');
+          this.say('Switching to the other player’s location…');
           this.link.close();
           this.link = null;
           return this.goTo(m.place);
@@ -243,9 +243,9 @@ export class Duo {
     } else if (m.k === 'ready' && this.link.hosting) this._joined(this.role ?? this.want);
     else if (m.k === 'swap' && this.on) {
       this.begin(this.driving ? 'fly' : 'drive');
-      this.flash(this.driving ? '交換了：換你開車' : '交換了：換你飛飛機', 2500);
+      this.flash(this.driving ? 'Swapped: you drive now' : 'Swapped: you fly now', 2500);
     } else if (m.k === 'speed' && this._speed(m.v)) this.setSpeed(m.v);
-    else if (m.k === 'bye') this.leave('對方離開了。');
+    else if (m.k === 'bye') this.leave('The other player left.');
   }
   _speed(v) {
     return ['match', '30', '50', '75', '100'].includes(v) ? v : null;
@@ -256,7 +256,7 @@ export class Duo {
   }
   _joined(role) {
     this.live = true;
-    this.say('✓ 已連線', 'good');
+    this.say('✓ Connected', 'good');
     if (this.role !== role) {
       this.begin(role);
       this.closePanel();
@@ -564,10 +564,10 @@ export class Duo {
   _status() {
     const { link } = this;
     const text = !link
-      ? '單人試車'
+      ? 'Solo drive'
       : !link.open
-        ? '⚠ 對方斷線，等待重新連線…'
-        : `● 雙人連線${link.rtt == null ? '' : ` ${Math.round(link.rtt)} ms`}`;
+        ? '⚠ Other player disconnected, waiting to reconnect…'
+        : `● Two players${link.rtt == null ? '' : ` ${Math.round(link.rtt)} ms`}`;
     if (this.note.textContent !== text) this.note.textContent = text;
     this.note.hidden = false;
   }
@@ -607,10 +607,10 @@ export class Duo {
     set('dSpeed', String(Math.round(v * 3.6)));
     set('dGear', gear);
     set('dPlace', `${place}/${this.race.cars.length}`);
-    set('dLap', `第 ${Math.max(1, d.laps.count)} 圈`);
+    set('dLap', `Lap ${Math.max(1, d.laps.count)}`);
     set('dTime', clock(d.laps.from === null ? null : d.laps.time));
-    set('dLast', `上一圈 ${clock(d.laps.last)}　最佳 ${clock(d.laps.best)}`);
-    set('dWarn', d.back ? '方向反了' : d.off && v > 3 ? '離開賽道 · 抓地力下降' : '');
+    set('dLast', `Last lap ${clock(d.laps.last)} · best ${clock(d.laps.best)}`);
+    set('dWarn', d.back ? 'Wrong way' : d.off && v > 3 ? 'Off track · less grip' : '');
     this.$('dGas').style.transform = `scaleY(${d.ctl.gas})`;
     this.$('dBrake').style.transform = `scaleY(${d.ctl.brake})`;
     this.map().draw(

@@ -58,7 +58,7 @@ test('S mode brakes, allows cancellation and restores assisted landing after rew
 test('obstacles and severe manual impacts are not gentle landings', () => {
   const d = flying('S', 0.01);
   d.requestStop();
-  d.step(dt, zero, { collides: () => '撞到障礙物' });
+  d.step(dt, zero, { collides: () => 'Hit an obstacle' });
   assert.ok(d.crashed && !d.landing);
   for (const mode of ['A', 'M']) {
     const gentle = flying(mode, 0.03);

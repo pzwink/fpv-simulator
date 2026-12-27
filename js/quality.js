@@ -6,7 +6,7 @@ const NEAR = { size: 34, height: 0.17, width: 0.007, blades: 7 };
 const FAR = { size: 110, height: 0.26, width: 0.016, blades: 6 };
 const LEVELS = {
   high: {
-    label: '高',
+    label: 'High',
     range: 1,
     pixels: 2450000,
     pipe: { samples: 4, ao: true, taps: 10, shadowEvery: 2 },
@@ -15,7 +15,7 @@ const LEVELS = {
     grass: [{ ...NEAR, count: 20000 }, { ...FAR, count: 26000 }],
   },
   mid: {
-    label: '中',
+    label: 'Medium',
     range: 0.8,
     pixels: 2100000,
     pipe: { samples: 4, ao: true, taps: 8, shadowEvery: 2 },
@@ -24,7 +24,7 @@ const LEVELS = {
     grass: [{ ...NEAR, size: 26, count: 8000 }, { ...FAR, size: 80, count: 9000 }],
   },
   low: {
-    label: '低',
+    label: 'Low',
     range: 0.6,
     pixels: 1300000,
     pipe: { samples: 4, ao: false, shadowEvery: 2 },
@@ -87,7 +87,7 @@ export class Quality {
   apply(name, scale = 1) {
     this.frames = this.late = 0;
     this.wait = 1.5; // settling time: do not judge the first moments
-    this.onChange(this.auto ? '流暢' : '固定「' + LEVELS[name].label + '」');
+    this.onChange(this.auto ? 'Smooth' : 'Fixed at ' + LEVELS[name].label);
     const q = LEVELS[name];
     if (name !== this.level) {
       this.level = name;

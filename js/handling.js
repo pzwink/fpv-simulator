@@ -1,5 +1,5 @@
 // Handling model for the DJI-style GPS modes (C / N / S), wind, and the
-// tuning parameters shown in the 飛行手感實驗室 panel.
+// tuning parameters shown in the Flight handling lab panel.
 //
 // Every constant here is a simulator estimate (DJI does not publish them).
 // Units are SI except angles (degrees) and response times (milliseconds).

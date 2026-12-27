@@ -75,7 +75,7 @@ const legacy = localStorage.getItem('neoSimSettings') && !settings.handling;
 settings.handling = { ...defaults, ...(legacy ? { axis: 'vertical' } : {}), ...settings.handling };
 // 2026-12: gimbal roll compensation default went from 35° to 40° to 60° (the boosted S mode tilts 55°)
 if ([35, 40].includes(settings.handling.compensation)) settings.handling.compensation = defaults.compensation;
-// 2026-12: FPV now plays the onboard engine sound; reset an old 「手機遠端」 choice once
+// 2026-12: FPV now plays the onboard engine sound; reset an old “phone, far away” choice once
 if (!settings.soundViewMigrated) {
   if (settings.handling.soundView === 'phone') settings.handling.soundView = 'auto';
   settings.soundViewMigrated = true;
@@ -113,12 +113,12 @@ const capture = new Capture(renderer.domElement, flash);
 {
   const note = document.getElementById('loading');
   try {
-    await loadKit((done) => (note.textContent = `載入場景 ${Math.round(done * 100)}%`));
+    await loadKit((done) => (note.textContent = `Loading scene ${Math.round(done * 100)}%`));
   } catch (e) {
-    note.textContent = '場景載入失敗，請檢查網路後重新整理。';
+    note.textContent = 'The scene failed to load. Check your connection and refresh.';
     throw e;
   }
-  note.textContent = '佈置場景…';
+  note.textContent = 'Building scene…';
   await new Promise((r) => setTimeout(r, 30));
 }
 setReflections(reflections(renderer));
@@ -289,7 +289,7 @@ function rewind(sec = 5) {
   if (snap.mission) mission.load?.(snap.mission);
   mission.onRewind?.();
   startCountdown(true);
-  flash(`回到 ${sec} 秒前`, 1200);
+  flash(`Back ${sec} seconds`, 1200);
 }
 
 function toggleArm() {
@@ -298,28 +298,28 @@ function toggleArm() {
     !drone.armed &&
     drone.isAcro &&
     !drone.acro.centerHover &&
-    input.source !== '鍵盤' &&
+    input.source !== 'keyboard' &&
     command.throttle > -0.8
   ) {
-    flash('線性油門請先拉到底');
+    flash('Linear throttle: pull it all the way down first');
     return;
   }
   if (drone.armed) {
     assist.reset();
     drone.requestStop();
-    if (drone.armed) flash(drone.landing ? '輔助降落 · 再按空白鍵或推升取消' : '已取消降落', 1200);
-    else if (drone.onGround) flash('已停槳', 1500);
+    if (drone.armed) flash(drone.landing ? 'Assisted landing · press Space again or push up to cancel' : 'Landing cancelled', 1200);
+    else if (drone.onGround) flash('Motors stopped', 1500);
   } else {
     drone.armed = true;
     drone.throttleReleased = false;
     if (game.cscTimer > 0) drone.waitForCenter = true;
-    if (drone.isAcro && !drone.acro.centerHover && input.source !== '鍵盤') {
+    if (drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard') {
       controls.reset();
       controls.filtered.throttle = -1;
       controls.last = { ...controls.last, throttle: -1 };
     }
     drone.landedTimer = 0;
-    flash('馬達啟動 · 方向回中，緩推油門起飛', 2500);
+    flash('Motors on · centre the sticks, then ease the throttle up to take off', 2500);
   }
 }
 
@@ -353,7 +353,7 @@ function setCraft(id) {
   syncSportNote();
   paceCars();
   syncPanel();
-  flash(`換成 ${craft.name}`, 1500);
+  flash(`Switched to ${craft.name}`, 1500);
 }
 
 function setMode(m) {
@@ -365,7 +365,7 @@ function setMode(m) {
   settings.mode = m;
   save();
   paceCars();
-  flash(`切換到 ${MODES[m].label} 模式`, 1200);
+  flash(`${MODES[m].label} mode`, 1200);
   syncPanel();
 }
 
@@ -451,10 +451,10 @@ new MutationObserver(() => panel.classList.contains('open') && syncPanel()).obse
 {
   // practice list, grouped
   const groups = [
-    ['基礎', (id) => ['free', 'nose', 'spot', 'land'].includes(id)],
-    ['穿圈計時', (id) => id.startsWith('gates')],
-    ['操控技巧', (id) => ['route', 'eight', 'brake', 'slalom'].includes(id)],
-    ['運鏡拍攝', () => true],
+    ['Basics', (id) => ['free', 'nose', 'spot', 'land'].includes(id)],
+    ['Timed gate races', (id) => id.startsWith('gates')],
+    ['Control skills', (id) => ['route', 'eight', 'brake', 'slalom'].includes(id)],
+    ['Camera moves', () => true],
   ];
   const used = new Set();
   $('taskSeg').innerHTML = groups
@@ -585,17 +585,17 @@ $('resetBest').onclick = () => {
   Object.keys(localStorage)
     .filter((k) => k.startsWith('neoSimBest'))
     .forEach((k) => localStorage.removeItem(k));
-  flash('已清除最佳成績', 1200);
+  flash('Best scores cleared', 1200);
 };
 
 // official DJI specs vs estimated parameters
 function showSpecs() {
   const rows = [
-    ['水平最高速 (m/s)', 'vmax'],
-    ['上升 (m/s)', 'vup'],
-    ['下降 (m/s)', 'vdown'],
-    ['轉向 (°/s)', 'yawRate'],
-    ['最大傾角 (°)', 'maxTilt'],
+    ['Top speed (m/s)', 'vmax'],
+    ['Climb (m/s)', 'vup'],
+    ['Descent (m/s)', 'vdown'],
+    ['Turn rate (°/s)', 'yawRate'],
+    ['Max tilt (°)', 'maxTilt'],
   ];
   const columns = craft.id === 'fpv' ? ['N', 'S'] : ['C', 'N', 'S'];
   let html = `<tr><th>${craft.name}</th>${columns.map((m) => `<th>${m}</th>`).join('')}</tr>`;
@@ -618,8 +618,8 @@ function syncSportNote() {
   const v = MODES.S.vmax * mul;
   el.innerHTML =
     mul === 1
-      ? `S 模式極速 ${v} m/s（${Math.round(v * 3.6)} km/h），符合 ${craft.name} 官方規格。`
-      : `<span style="color:var(--warn)">⚠ 超出 ${craft.name} 規格</span>：S 模式極速 ${v.toFixed(1)} m/s（${Math.round(v * 3.6)} km/h），最大傾角 ${Math.round(Math.min(craft.tiltCap, Math.atan(Math.tan(MODES.S.maxTilt * DEG) * mul) / DEG))}°，煞車距離也會變長。1.0× 為標準速度，手感仍需校準。`;
+      ? `S mode top speed ${v} m/s (${Math.round(v * 3.6)} km/h), matching the official ${craft.name} spec.`
+      : `<span style="color:var(--warn)">⚠ Beyond the ${craft.name} spec</span>: S mode top speed ${v.toFixed(1)} m/s (${Math.round(v * 3.6)} km/h), max tilt ${Math.round(Math.min(craft.tiltCap, Math.atan(Math.tan(MODES.S.maxTilt * DEG) * mul) / DEG))}°, and braking distances get longer. 1.0× is the standard speed; handling is still an estimate.`;
 }
 
 function syncPanel() {
@@ -634,10 +634,10 @@ function syncPanel() {
   mark('raceSeg', settings.raceSpeed);
   $('raceGroup').hidden = !F1;
   $('sportGroup').hidden = craft.id !== 'neo2';
-  $('raceNow').textContent = F1 ? `目前直線最高約 ${Math.round(Math.max(...world.race.speed) * 3.6)} km/h。` : '';
+  $('raceNow').textContent = F1 ? `Top speed on the straight is currently about ${Math.round(Math.max(...world.race.speed) * 3.6)} km/h. ` : '';
   $('levelRow').hidden = !craft.banks;
   $('craftNote').hidden = craft.id !== 'fpv';
-  document.querySelector('.tailname').textContent = craft.id === 'fpv' ? '黑色電池＝機尾' : '橘色機尾';
+  document.querySelector('.tailname').textContent = craft.id === 'fpv' ? 'Black battery = tail' : 'Orange tail';
   document.querySelector('#modeSeg [data-v=C]').hidden = craft.id === 'fpv';
   mark('taskSeg', mission ? mission.id : '');
   mark('viewSeg', settings.view);
@@ -650,7 +650,7 @@ function syncPanel() {
   $('taskDesc').textContent = mission ? mission.desc : '';
   $('pstatus').innerHTML =
     `<span>${craft.name} · ${MODES[drone.mode].label}</span><span>${mission ? mission.name : ''}</span>` +
-    `<span class="${rc.live ? 'ok' : ''}">${rc.live ? '● 遙控器已連線' : '○ 鍵盤操作'}</span>`;
+    `<span class="${rc.live ? 'ok' : ''}">${rc.live ? '● Remote connected' : '○ Keyboard'}</span>`;
   document.body.classList.toggle('nohud', !settings.showHud);
   $('sticks').style.display = settings.showSticks ? '' : 'none';
   $('minimap').style.display = settings.showMap ? '' : 'none';
@@ -664,27 +664,27 @@ function rcMessage(text, cls = '') {
   rcmsg.className = cls;
 }
 if (!DjiRemote.supported()) {
-  rcMessage('這個瀏覽器不支援 Web Serial。請用桌面版 Chrome 或 Edge 開啟。', 'bad');
+  rcMessage('This browser does not support Web Serial. Use Chrome or Edge on a desktop computer.', 'bad');
   $('rcConnect').disabled = true;
 }
 $('rcConnect').onclick = async () => {
   try {
-    rcMessage('連線中…');
+    rcMessage('Connecting…');
     await rc.connect();
-    rcMessage('已開啟連接埠，等待搖桿資料…');
+    rcMessage('Port open, waiting for stick data…');
     checkRcData();
   } catch (e) {
     rcMessage(e.message, 'bad');
   }
 };
-$('rcDisconnect').onclick = () => rc.disconnect().then(() => rcMessage('已中斷。'));
+$('rcDisconnect').onclick = () => rc.disconnect().then(() => rcMessage('Disconnected.'));
 $('rcCenter').onclick = () => calibrateCenter(true);
 
 // Average the released sticks for half a second and store the offset
 function calibrateCenter(manual = false) {
   if (!manual && settings.range) return;
   if (!rc.live) {
-    if (manual) rcMessage('遙控器沒有連線，無法校準。', 'bad');
+    if (manual) rcMessage('The remote is not connected, so it cannot be calibrated.', 'bad');
     return;
   }
   const sums = { lx: 0, ly: 0, rx: 0, ry: 0 };
@@ -701,14 +701,14 @@ function calibrateCenter(manual = false) {
   setTimeout(() => {
     clearInterval(id);
     if (moved || !n || !rc.live) {
-      if (manual) rcMessage('校準時搖桿有被推動。請放開兩支搖桿再按一次「校準中心」。', 'bad');
+      if (manual) rcMessage('The sticks moved during calibration. Let go of both and press “Centre sticks” again.', 'bad');
       return;
     }
     for (const k in sums) settings.rcCenter[k] = sums[k] / n;
     save();
     const c = settings.rcCenter;
     const pct = (v) => (v * 100).toFixed(1) + '%';
-    rcMessage(`✓ 中心已校準（偏移 左 ${pct(c.lx)}/${pct(c.ly)}　右 ${pct(c.rx)}/${pct(c.ry)}）`, 'good');
+    rcMessage(`✓ Centre calibrated (offset left ${pct(c.lx)}/${pct(c.ly)}, right ${pct(c.rx)}/${pct(c.ry)})`, 'good');
   }, 500);
 }
 
@@ -717,17 +717,17 @@ function checkRcData() {
   setTimeout(() => {
     if (!rc.connected) return;
     if (rc.packetCount > start) {
-      rcMessage('✓ RC-N3 已連線，校準中心中…（搖桿先放開）', 'good');
+      rcMessage('✓ Remote connected, calibrating centre… (let go of the sticks)', 'good');
       calibrateCenter(false);
       setTimeout(() => {
-        if (rcmsg.textContent.includes('校準中心中')) rcMessage('✓ RC-N3 已連線', 'good');
+        if (rcmsg.textContent.includes('calibrating centre')) rcMessage('✓ Remote connected', 'good');
       }, 700);
-    } else rcMessage('連接埠沒有搖桿資料。請按「中斷」，再按「連接 RC-N3」改選另一個 C5。', 'bad');
+    } else rcMessage('This port sends no stick data. Press “Disconnect”, then “Connect remote” and pick the other DJI port.', 'bad');
   }, 1500);
 }
 rc.onStatus = (s) => {
   if (s === 'error')
-    rcMessage('遙控器連線中斷（拔線或關機）。遊戲已暫停，重新接上後按「連接 RC-N3」。', 'bad');
+    rcMessage('The remote was disconnected (unplugged or switched off). The game is paused. Plug it back in and press “Connect remote”.', 'bad');
 };
 // The controller only drives simulator actions. Never pass these commands to the aircraft.
 function radioAction(action, force = false, selector = false) {
@@ -746,7 +746,7 @@ function radioAction(action, force = false, selector = false) {
   if (action === 'camera') capture.toggle();
   if (action === 'shutter') capture.shutter();
   if (action === 'gimbal') {
-    if (drone.isAcro) flash('A／M 為固定鏡頭');
+    if (drone.isAcro) flash('The camera is fixed in A/M');
     else game.destination = Math.abs(game.gimbal) < DEG ? -90 * DEG : 0;
   }
   if (action === 'hud' || action === 'trail') {
@@ -759,26 +759,26 @@ function radioAction(action, force = false, selector = false) {
   if (action === 'restart') resetToPad();
   if (!['land', 'home', 'brake'].includes(action) || isPaused() || drone.isAcro) return;
   if (!drone.armed || drone.onGround) {
-    flash('請先起飛');
+    flash('Take off first');
     return;
   }
   controls.reset();
   if (action === 'land') {
     assist.reset();
     drone.requestStop();
-    flash(drone.landing ? '輔助降落' : '已取消降落');
-  } else if (action === 'home' && (!assist.phase || assist.phase === '煞車懸停')) {
+    flash(drone.landing ? 'Assisted landing' : 'Landing cancelled');
+  } else if (action === 'home' && (!assist.phase || assist.phase === 'Brake and hover')) {
     assist.home(drone);
-    flash('模擬返航 · 直線返回，無自動避障');
+    flash('Simulated return to home · straight line, no obstacle avoidance');
   } else {
     assist.brake(drone);
-    flash('煞車懸停 · 搖桿回中後可接管', 1000);
+    flash('Brake and hover · centre the sticks to take over', 1000);
   }
 }
 const buttonUpdate = remotePanel({ rc, settings, save, dispatch: radioAction, panel });
 rc.autoConnect().then((ok) => {
   if (ok) {
-    rcMessage('自動重新連線…');
+    rcMessage('Reconnecting automatically…');
     checkRcData();
   }
 });
@@ -834,7 +834,7 @@ function updateSound() {
         ? 'ground'
         : settings.view === 'chase'
           ? 'outside'
-          : 'aboard' // FPV: hear the motors as if riding along (「手機遠端」 stays available in settings)
+          : 'aboard' // FPV: hear the motors as if riding along (“phone, far away” stays available in settings)
       : h.soundView;
   const attenuation =
     view === 'ground'
@@ -865,8 +865,8 @@ function showResult(r) {
   const el = $('resultCard');
   const rows = r.items.map(([k, v]) => `<tr><td>${k}</td><td class="mono">${v}</td></tr>`).join('');
   el.innerHTML =
-    `<h3>${r.title}　<span style="color:var(--dim);font-weight:400">${r.mode}</span></h3>` +
-    `<div class="score mono">${r.score}<small> / 100　${r.isBest ? '🏆 新的個人最佳' : `個人最佳 ${r.best}`}</small></div>` +
+    `<h3>${r.title} <span style="color:var(--dim);font-weight:400">${r.mode}</span></h3>` +
+    `<div class="score mono">${r.score}<small> / 100 · ${r.isBest ? '🏆 New personal best' : `Personal best ${r.best}`}</small></div>` +
     `<table>${rows}</table>`;
   el.style.display = 'block';
   game.resultUntil = performance.now() + 7000;
@@ -897,34 +897,34 @@ function analyzeCrash() {
   const recent = history.since(game.simTime - 1.5);
   const avg = (f) => (recent.length ? recent.reduce((s, it) => s + f(it), 0) / recent.length : 0);
   const tips = [];
-  if (reason.includes('電線'))
-    tips.push('電線很細、遠處不容易看到。經過電線區時壓低從下方穿過，或拉高到 11 m 以上。');
-  if (reason.includes('湖')) tips.push('飛越水面時保持 2 m 以上的高度。');
-  if (reason.includes('車')) tips.push('馬路上有車，低空飛越前先看左右。');
-  if (reason.includes('風車')) tips.push('風車葉片範圍直徑約 22 m，從塔的側面遠一點繞過去。');
-  if (reason.includes('邊界'))
-    tips.push(`地上的紅白柱子是邊界（${MAX_R} m），HUD 左下的小地圖可以看到黃色 H 返航方向。`);
-  if (reason === '撞地' && drone.isAcro)
-    tips.push('降落前先把機身擺平並減速：觸地時水平速度要低於 15 km/h、機身傾斜不能太大。');
-  if (reason.includes('關閉馬達'))
-    tips.push('A／M 模式按空白鍵會立即停槳。先調平機身，控制油門輕觸地面後再停槳。');
+  if (reason.includes('power line'))
+    tips.push('Power lines are thin and hard to see from a distance. Fly low underneath them, or climb above 11 m.');
+  if (reason.includes('lake')) tips.push('Stay at least 2 m above the water.');
+  if (reason.includes('car')) tips.push('There is traffic on the road. Look both ways before crossing it low.');
+  if (reason.includes('windmill')) tips.push('The windmill blades sweep a circle about 22 m across. Go around the tower with plenty of room.');
+  if (reason.includes('boundary'))
+    tips.push(`The red and white posts mark the boundary (${MAX_R} m). The minimap at the bottom left shows the way home as a yellow H.`);
+  if (reason === 'Hit the ground' && drone.isAcro)
+    tips.push('Level out and slow down before landing: touch down below 15 km/h without much tilt.');
+  if (reason.includes('Motors cut'))
+    tips.push('In A/M, Space stops the motors immediately. Level out and touch down gently on the throttle before stopping them.');
   const hsp = Math.sqrt(Math.max(0, speed * speed - vy * vy));
-  if (drone.vmax && hsp > 0.75 * drone.vmax) tips.push('撞擊時水平速度接近這個模式的最高速，提早減速。');
+  if (drone.vmax && hsp > 0.75 * drone.vmax) tips.push('You hit at close to this mode’s top speed. Slow down earlier.');
   const lateStick = recent.filter((it) => it.t > game.simTime - 0.5);
   if (lateStick.length && lateStick.every((it) => it.sticks.pitch > 0.6) && speed > 3)
-    tips.push('撞擊前還在推桿前進，沒有煞車。');
+    tips.push('You were still pushing forward before impact and did not brake.');
   const pitchHist = recent.map((it) => it.sticks.pitch);
   const braked = pitchHist.some((p, i) => i > 0 && pitchHist[i - 1] > 0.5 && p < 0.15);
   if (braked && speed > 2 && !drone.isAcro) {
     const dist = brakeDistance(drone.mode);
     tips.push(
-      `有放桿煞車但太晚。目前設定下，${MODES[drone.mode].label}全速放桿要約 ${dist.toFixed(0)} m 才停得住（可以在「精準煞停」練習抓距離）。`,
+      `You let go to brake, but too late. With the current settings, stopping from full speed in ${MODES[drone.mode].label} takes about ${dist.toFixed(0)} m (try “Precision braking” to learn the distance).`,
     );
   }
   if (avg((it) => Math.abs(it.sticks.yaw)) > 0.4 && speed > 4)
-    tips.push('一邊快速前進一邊轉向，轉彎半徑會變大。先減速再轉，或提早開始轉。');
-  if (vy < -1.5) tips.push('撞擊前正在下降，注意高度。');
-  if (!tips.length) tips.push('用「回到 5 秒前」慢慢重飛一次，注意這一段的路線和速度。');
+    tips.push('Turning at high speed makes the turn wider. Slow down first, or start turning earlier.');
+  if (vy < -1.5) tips.push('You were descending before impact. Watch your height.');
+  if (!tips.length) tips.push('Use “Go back 5 seconds” and fly it again slowly, watching your line and speed.');
   return { reason, speed, alt: pos.y - drone.radius, mode: m.label, tips, t: game.simTime };
 }
 
@@ -932,12 +932,12 @@ function showCrash() {
   const c = game.crash;
   $('crashCard').innerHTML =
     `<h3>💥 ${c.reason}</h3>` +
-    `<table><tr><td>撞擊速度</td><td class="mono">${(c.speed * 3.6).toFixed(0)} km/h（${c.speed.toFixed(1)} m/s）</td></tr>` +
-    `<tr><td>高度</td><td class="mono">${c.alt.toFixed(1)} m</td></tr>` +
-    `<tr><td>模式</td><td>${c.mode}</td></tr></table>` +
-    `<b>可能原因</b><ul>${c.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` +
-    `<div class="btns"><button class="primary" id="btnRewind">回到 5 秒前（Backspace）</button><button id="btnRestart">回起點重來（R）</button></div>` +
-    `<div class="hint">用遙控器：左搖桿推到最上 1 秒＝回到 5 秒前；拉到最下 1 秒＝回起點。</div>` +
+    `<table><tr><td>Impact speed</td><td class="mono">${(c.speed * 3.6).toFixed(0)} km/h (${c.speed.toFixed(1)} m/s)</td></tr>` +
+    `<tr><td>Height</td><td class="mono">${c.alt.toFixed(1)} m</td></tr>` +
+    `<tr><td>Mode</td><td>${c.mode}</td></tr></table>` +
+    `<b>Possible causes</b><ul>${c.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` +
+    `<div class="btns"><button class="primary" id="btnRewind">Go back 5 seconds (Backspace)</button><button id="btnRestart">Restart (R)</button></div>` +
+    `<div class="hint">With a remote: hold the left stick fully up for 1 second to go back 5 seconds, or fully down for 1 second to restart.</div>` +
     `<div class="prog"><div id="gestureBar"></div></div>`;
   $('crashCard').style.display = 'block';
   $('btnRewind').onclick = () => rewind(5);
@@ -953,7 +953,7 @@ function isPaused() {
 }
 let wasBlocked = false;
 function readyToResume(s) {
-  const linear = drone.isAcro && !drone.acro.centerHover && input.source !== '鍵盤';
+  const linear = drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard';
   return (
     (linear ? s.throttle < -0.8 : Math.abs(s.throttle) < 0.2) &&
     Math.max(Math.abs(s.yaw), Math.abs(s.pitch), Math.abs(s.roll)) < 0.2
@@ -1052,7 +1052,7 @@ function updatePointer(cam, p) {
   const angle = Math.atan2(fwd.x * rel.z - fwd.z * rel.x, fwd.x * rel.x + fwd.z * rel.z); // + = target to the right
   const far = Math.abs(angle) > 2.1; // more than ~120° off the nose
   hud.behind.style.display = far ? 'block' : 'none';
-  if (far) hud.behind.textContent = angle > 0 ? '目標在後方 → 向右轉' : '目標在後方 ← 向左轉';
+  if (far) hud.behind.textContent = angle > 0 ? 'Target behind you → turn right' : 'Target behind you ← turn left';
   if (inside) {
     hud.arrow.style.display = 'none';
     hud.ring.style.display = 'block';
@@ -1089,21 +1089,21 @@ function updateHud(cam) {
   for (const el of [hud.osd, hud.thrBar]) el.style.display = gps ? 'none' : '';
 
   const status = drone.crashed
-    ? '撞機'
+    ? 'Crashed'
     : isPaused()
-      ? '暫停'
+      ? 'Paused'
       : !drone.armed
-        ? '待機'
+        ? 'Ready'
         : drone.onGround
-          ? '已著地'
+          ? 'Landed'
           : drone.landing
-            ? '輔助降落'
-            : '飛行中';
+            ? 'Assisted landing'
+            : 'Flying';
   if (gps) {
     const w = drone.wind;
     const windText =
       settings.handling.wind || settings.handling.gust
-        ? '<span class="chip">風 ' + Math.hypot(w.x, w.z).toFixed(1) + ' m/s</span>'
+        ? '<span class="chip">Wind ' + Math.hypot(w.x, w.z).toFixed(1) + ' m/s</span>'
         : '';
     hud.djiTop.innerHTML =
       `<span class="chip mode">${m.label}</span>` +
@@ -1112,10 +1112,10 @@ function updateHud(cam) {
       `<span class="chip mono">${fmtTime(game.flightTime)}</span>`;
     hud.gimbal.style.display = settings.view === 'fpv' ? '' : 'none';
     hud.telem.innerHTML = [
-      ['高度', Math.max(0,alt).toFixed(1), 'm'],
-      ['離家距離',dist.toFixed(0),'m'],
-      ['水平速度',hsp.toFixed(1),'m/s'],
-      ['升降速度',drone.vel.y.toFixed(1),'m/s']
+      ['Height', Math.max(0,alt).toFixed(1), 'm'],
+      ['From home',dist.toFixed(0),'m'],
+      ['Speed',hsp.toFixed(1),'m/s'],
+      ['Climb',drone.vel.y.toFixed(1),'m/s']
     ].map(([label,value,unit]) =>
       `<div><small>${label}</small>${value}<em>${unit}</em></div>`).join('');
     const gy = gimbalY(game.gimbal);
@@ -1129,22 +1129,22 @@ function updateHud(cam) {
     );
   } else {
     hud.osd.innerHTML =
-      `<div class="big" style="color:${drone.armed ? 'var(--accent)' : 'var(--warn)'}">${drone.armed ? 'ARMED' : 'DISARMED'}　${m.label}</div>` +
-      `<div>ALT ${alt.toFixed(1)} m　SPD ${(drone.speed * 3.6).toFixed(0)} km/h</div>` +
-      `<div>THR ${(drone.throttleOut * 100).toFixed(0)}%　${fmtTime(game.flightTime)}</div>` +
+      `<div class="big" style="color:${drone.armed ? 'var(--accent)' : 'var(--warn)'}">${drone.armed ? 'ARMED' : 'DISARMED'} ${m.label}</div>` +
+      `<div>ALT ${alt.toFixed(1)} m · SPD ${(drone.speed * 3.6).toFixed(0)} km/h</div>` +
+      `<div>THR ${(drone.throttleOut * 100).toFixed(0)}% · ${fmtTime(game.flightTime)}</div>` +
       `<div>HOME ${dist.toFixed(0)} m</div>`;
     hud.thrFill.style.height = `${drone.throttleOut * 100}%`;
   }
 
   hud.rc.innerHTML = rc.live
-    ? `<span style="color:var(--accent)">● RC-N3 ${rc.hz} Hz</span>`
+    ? `<span style="color:var(--accent)">● Remote ${rc.hz} Hz</span>`
     : rc.everLive
-      ? `<span style="color:var(--bad)">● 遙控器斷線</span>`
+      ? `<span style="color:var(--bad)">● Remote disconnected</span>`
       : rc.connected
-        ? `<span style="color:var(--warn)">● RC-N3 等待資料</span>`
-        : `<span style="color:var(--dim)">○ 遙控器未連接（${input.source}）</span>`;
+        ? `<span style="color:var(--warn)">● Remote: waiting for data</span>`
+        : `<span style="color:var(--dim)">○ No remote (${input.source})</span>`;
   if (settings.sound && (!audio || audio.ctx.state !== 'running')) {
-    hud.rc.innerHTML += `<br><span style="color:var(--warn);font-size:15px">🔇 點一下畫面開啟聲音</span>`;
+    hud.rc.innerHTML += `<br><span style="color:var(--warn);font-size:15px">🔇 Click the view for sound</span>`;
   }
 
   const s = command;
@@ -1164,10 +1164,10 @@ function updateHud(cam) {
   if (mission.id === 'free' && settings.showHud) {
     const bearing = (Math.round(heading() / DEG) % 360 + 360) % 360;
     const dir = ['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing / 45) % 8];
-    hud.task.innerHTML = `<span class="bearing">機頭　<b>${dir}</b> ${String(bearing).padStart(3,'0')}°</span>`;
+    hud.task.innerHTML = `<span class="bearing">Heading <b>${dir}</b> ${String(bearing).padStart(3,'0')}°</span>`;
   }
   if (mission.id === 'nose') {
-    hud.task.innerHTML += `<progress max="1" value="${mission.held}" aria-label="停穩進度"></progress>`;
+    hud.task.innerHTML += `<progress max="1" value="${mission.held}" aria-label="Hold progress"></progress>`;
   }
   updatePointer(cam, mission.pointer?.());
 
@@ -1175,29 +1175,29 @@ function updateHud(cam) {
   let center = '';
   if (game.crash) center = '';
   else if (game.pause.has('rc'))
-    center = '⏸ 遙控器斷線<small>重新接上 RC-N3 後會自動繼續（不會改用鍵盤）</small>';
+    center = '⏸ Remote disconnected<small>Plug it back in to continue automatically (it will not switch to the keyboard)</small>';
   else if (game.pause.has('panel')) center = '';
-  else if (game.pause.has('hidden')) center = '⏸ 已暫停<small>回到這個視窗就會繼續</small>';
-  else if (game.pause.has('user')) center = '⏸ 暫停<small>按 P 繼續</small>';
+  else if (game.pause.has('hidden')) center = '⏸ Paused<small>Return to this window to continue</small>';
+  else if (game.pause.has('user')) center = '⏸ Paused<small>Press P to continue</small>';
   else if (game.countdown > 0) {
     const centered = readyToResume(s);
     center = centered
-      ? `${game.countdown.toFixed(1)}<small>準備繼續</small>`
-      : (drone.isAcro && !drone.acro.centerHover && input.source !== '鍵盤'
-          ? '油門拉低，其餘回中'
-          : '把搖桿放回中間') + `<small>倒數 ${COUNTDOWN} 秒繼續</small>`;
+      ? `${game.countdown.toFixed(1)}<small>Get ready</small>`
+      : (drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard'
+          ? 'Throttle down, other sticks centred'
+          : 'Centre the sticks') + `<small>Continues after ${COUNTDOWN} seconds</small>`;
   } else if (performance.now() < game.messageUntil) center = game.message;
   else if (drone.armed && drone.onGround && drone.landedTimer > 0)
     center =
-      '<small>已著地 · ' +
-      (drone.landing ? '' : '保持油門到底 · ') +
+      '<small>Landed · ' +
+      (drone.landing ? '' : 'hold the throttle down · ') +
       (1 - drone.landedTimer).toFixed(1) +
-      ' 秒後停槳</small>';
+      ' s until the motors stop</small>';
   else if (!drone.armed && drone.onGround)
-    center = '<small>兩支搖桿往下、往內扳到底啟動馬達（或按空白鍵）</small>';
+    center = '<small>Push both sticks down and inward to start the motors (or press Space)</small>';
   else if (Math.hypot(drone.pos.x - BOUNDS.x, drone.pos.z - BOUNDS.z) > WARN_R)
-    center = `<span style="color:var(--warn)">⚠ 快到邊界了，請往回飛</span><small>超過 ${MAX_R} m 算撞機</small>`;
-  else if (drone.pos.y > MAX_ALT - 20) center = '<span style="color:var(--warn)">⚠ 太高了，請下降</span>';
+    center = `<span style="color:var(--warn)">⚠ Close to the boundary, turn back</span><small>Going past ${MAX_R} m counts as a crash</small>`;
+  else if (drone.pos.y > MAX_ALT - 20) center = '<span style="color:var(--warn)">⚠ Too high, please descend</span>';
   hud.center.innerHTML = center;
   hud.crosshair.style.display = settings.view === 'fpv' ? 'block' : 'none';
 
@@ -1244,7 +1244,7 @@ function physicsStep(dt) {
   if (!drone.waitForCenter) drone.step(dt, sticks, world);
   const dist = Math.hypot(drone.pos.x - BOUNDS.x, drone.pos.z - BOUNDS.z);
   if (!drone.crashed && (dist > MAX_R || drone.pos.y > MAX_ALT))
-    drone.crash(dist > MAX_R ? '飛出邊界' : '飛太高了');
+    drone.crash(dist > MAX_R ? 'Flew past the boundary' : 'Flew too high');
   if (drone.crashed) {
     assist.reset();
     trail.markCrash(drone.pos);
@@ -1255,11 +1255,11 @@ function physicsStep(dt) {
     return;
   }
   if (!drone.armed) assist.reset();
-  if (wasArmed && !drone.armed && drone.onGround) flash('降落完成 · 已停槳', 2200);
-  else if (wasLanding && !drone.landing) flash('已取消降落', 1200);
+  if (wasArmed && !drone.armed && drone.onGround) flash('Landing complete · motors stopped', 2200);
+  else if (wasLanding && !drone.landing) flash('Landing cancelled', 1200);
   else if (wasAirborne && drone.onGround && drone.armed) {
     game.messageUntil = 0;
-    if (drone.isAcro) flash('已著地 · 空白鍵停槳', 1300);
+    if (drone.isAcro) flash('Landed · Space stops the motors', 1300);
   }
   if (drone.armed && !drone.onGround) game.flightTime += dt;
   moveGimbal(game, drone, sticks.wheel, dt);
@@ -1540,7 +1540,7 @@ function frame(now) {
   } else {
     acc = 0;
     controls.reset();
-    if (drone.isAcro && !drone.acro.centerHover && input.source !== '鍵盤') {
+    if (drone.isAcro && !drone.acro.centerHover && input.source !== 'keyboard') {
       controls.filtered.throttle = -1;
       controls.last = { ...controls.last, throttle: -1 };
     }
@@ -1565,12 +1565,12 @@ function frame(now) {
     const v = groundScreen.copy(drone.pos).project(c);
     const missing = v.z > 1 || v.z < -1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
     info.textContent =
-      '地面目視 · ' +
+      'From ground · ' +
       c.position.distanceTo(drone.pos).toFixed(1) +
       ' m · ' +
       c.fov +
       '°' +
-      (missing ? '　飛出畫面，請縮小或開啟跟看' : settings.groundTrack ? '　跟看' : '　鎖定朝向');
+      (missing ? ' · out of view, zoom out or turn tracking on' : settings.groundTrack ? ' · tracking' : ' · fixed direction');
   }
   if (duo.on) duo.film(cam);
   view.style.cursor = settings.view === 'chase' ? (orbit.id === null ? 'grab' : 'grabbing') : '';
@@ -1591,7 +1591,7 @@ function frame(now) {
   if (panel.classList.contains('open')) {
     const r = rc.raw;
     $('rcraw').textContent = rc.connected
-      ? `原始值 左X ${r.lx} 左Y ${r.ly} 右X ${r.rx} 右Y ${r.ry} 撥輪 ${r.wheel}（中心 0，滿 ±660）`
+      ? `Raw: left X ${r.lx}, left Y ${r.ly}, right X ${r.rx}, right Y ${r.ry}, wheel ${r.wheel} (centre 0, full ±660)`
       : '';
   }
   requestAnimationFrame(frame);

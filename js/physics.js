@@ -180,7 +180,7 @@ export class Drone {
         if (this.pos.y <= this.rest) {
           this.pos.y = this.rest;
           this.onGround = true;
-          if (this.vel.y < -4.5) this.crash('空中關閉馬達，摔機');
+          if (this.vel.y < -4.5) this.crash('Motors cut in mid-air');
           this.vel.set(0, 0, 0);
         }
       } else {
@@ -239,7 +239,7 @@ export class Drone {
       const hardHit = impact > 4.5 || (this.isAcro && (impact > 2.5 || up.y < 0.8 || hSpeed > 4));
       this.pos.y = this.rest;
       if (hardHit) {
-        this.crash('撞地');
+        this.crash('Hit the ground');
         return;
       }
       if (this.vel.y < 0) this.vel.y = 0;
@@ -259,7 +259,7 @@ export class Drone {
 
     const hit = world && world.collides(this.pos, this.radius);
     if (hit) {
-      this.crash(typeof hit === 'string' ? hit : '撞到障礙物');
+      this.crash(typeof hit === 'string' ? hit : 'Hit an obstacle');
       return;
     }
 

@@ -1,5 +1,5 @@
 // Standard flight test, used to compare the simulator with the real Neo 2
-// (真機對照) and to fit handling parameters to real measurements.
+// (Compare with a real drone) and to fit handling parameters to real measurements.
 // Always S mode at 1×, no wind, inputs as they are after calibration.
 import { Drone } from './physics.js';
 import { Controls, zero, moveGimbal } from './controls.js';
@@ -8,15 +8,15 @@ const DT = 1 / 240;
 const SEC = 240; // steps per second
 
 export const metrics = {
-  v1: '1 秒速度 m/s',
-  v2: '2 秒速度 m/s',
-  distance: '停止距離 m',
-  stop: '停止時間 s',
-  half: '半桿速度 m/s',
-  turn: '轉向 180° 秒',
-  climb: '上升 0.5 秒 m/s',
-  descent: '下降 0.5 秒 m/s',
-  gimbal: '俯轉 60° 秒',
+  v1: 'Speed at 1 s, m/s',
+  v2: 'Speed at 2 s, m/s',
+  distance: 'Stopping distance, m',
+  stop: 'Stopping time, s',
+  half: 'Half-stick speed, m/s',
+  turn: '180° turn, s',
+  climb: 'Climb at 0.5 s, m/s',
+  descent: 'Descent at 0.5 s, m/s',
+  gimbal: '60° camera tilt, s',
 };
 
 // Runs the whole test; returns {out: metric values, trace: [[t, speed], ...]}

@@ -12,28 +12,28 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
   loadRemoteMap(settings);
   settings.padMaps ??= {};
   settings.syncSwitch ??= true;
-  box.innerHTML = `<summary>遙控器按鍵與撥桿</summary>
+  box.innerHTML = `<summary>Remote buttons and switch</summary>
  <div id="btnState" role="status"></div>
  <div id="keyLamps">${Object.keys(names)
    .map(
      (k) =>
-       `<span id="btn-${k}">${k === 'rth' ? '煞車' : k === 'fn' ? 'Fn' : k === 'camera' ? '切換' : '快門'}</span>`,
+       `<span id="btn-${k}">${k === 'rth' ? 'Brake' : k === 'fn' ? 'Fn' : k === 'camera' ? 'Switch' : 'Shutter'}</span>`,
    )
    .join('')}</div>
- <label><input id="syncSwitch" type="checkbox"> 依實體撥桿切換 C／N／S</label>
- <div class="row"><label><input id="reverseSwitch" type="checkbox"> 對調 C 和 S</label><button id="syncNow">套用目前檔位</button></div>
- <div class="note">面板開啟時可測按鍵，不執行飛行動作。撥桿停穩後切換模式，進入 A／M 後請用「套用目前檔位」回到 DJI 模式。</div>
+ <label><input id="syncSwitch" type="checkbox"> Follow the C/N/S switch on the remote</label>
+ <div class="row"><label><input id="reverseSwitch" type="checkbox"> Swap C and S</label><button id="syncNow">Apply switch position</button></div>
+ <div class="note">While this panel is open you can test the buttons without affecting the flight. The mode changes once the switch settles. From A/M, use “Apply switch position” to return to the DJI modes.</div>
  <div id="buttonRows"></div>
- <div class="row"><button id="resetKeys">還原按鍵預設</button></div>
- <div class="note">長按為 0.8 秒。預設按下煞車鍵立即制動，長按模擬返航。先回中再推桿或再按煞車即可接管。返航沿直線飛回 H 點，沒有自動避障。A／M 模式的煞車鍵改為暫停。</div>
- <div class="note">快門鍵預設循環切換第一人稱、跟隨與地面目視。若要拍攝，可將任一按鍵設為「快門／錄影」。拍攝目前模擬視角，不含儀表與聲音。停止錄影後可在下方儲存，重新整理將清除未儲存的檔案。電源鍵保留原硬體功能。</div>
+ <div class="row"><button id="resetKeys">Restore default buttons</button></div>
+ <div class="note">A long press is 0.8 seconds. By default, the brake button brakes at once, and a long press simulates return to home. To take over, centre the sticks and push again, or press brake again. Return to home flies straight back to the H without avoiding obstacles. In A/M the brake button pauses instead.</div>
+ <div class="note">By default the shutter button cycles through First person, Follow and From ground. To take pictures, set any button to “Shutter / record”. It captures the current simulated view without flight data or sound. Save recordings below after stopping; refreshing the page clears unsaved files. The power button keeps its normal function.</div>
  <div id="captures"></div>
- <details><summary>USB 手把／FPV 遙控器</summary><div class="note">未連接序列埠時，按一下手把按鍵。只有瀏覽器提供的按鍵才可指派。</div><div id="padState"></div><div id="padRows"></div></details>`;
+ <details><summary>USB gamepad / FPV remote</summary><div class="note">With no DJI remote connected, press any gamepad button. Only buttons the browser reports can be assigned.</div><div id="padState"></div><div id="padRows"></div></details>`;
   function rows(el, labels, map) {
     el.replaceChildren();
     const row = document.createElement('div');
     row.className = 'bindingRow';
-    row.innerHTML = '<span>按鍵</span><span>短按</span><span>長按</span>';
+    row.innerHTML = '<span>Button</span><span>Press</span><span>Long press</span>';
     el.append(row);
     for (const [k, label] of Object.entries(labels)) {
       const r = document.createElement('div');
@@ -44,7 +44,7 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
       for (const suffix of ['', 'Hold']) {
         const id = k + suffix,
           select = document.createElement('select');
-        select.setAttribute('aria-label', label + (suffix ? '長按' : '短按'));
+        select.setAttribute('aria-label', label + (suffix ? ' long press' : ' press'));
         for (const [v, t] of Object.entries(actions)) select.add(new Option(t, v));
         select.value = map[id] || 'off';
         select.onchange = () => {
@@ -75,7 +75,7 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
     const m = active() && decode(raw, settings.reverseSwitch).mode;
     if (m) {
       dispatch('mode' + m, true);
-      latest = '已套用 ' + m;
+      latest = 'Applied ' + m;
     }
   };
   const pressed = (keys) => Object.keys(keys).filter((k) => keys[k]);
@@ -84,7 +84,7 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
     raw = word;
     const { keys, mode } = decode(word, settings.reverseSwitch);
     const list = pressed(keys);
-    if (list.length) latest = '最近按鍵 · ' + list.map((k) => names[k]).join(' + ');
+    if (list.length) latest = 'Last button · ' + list.map((k) => names[k]).join(' + ');
     const enabled = allowed() && rc.live;
     const events = serial.feed(keys, mode, now, settings.remoteMap, enabled);
     // Remember a stable selector change while the settings panel is open.
@@ -129,11 +129,11 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
       }
     }
     if (!pad) {
-      if ($('padState').textContent !== '未連接') $('padState').textContent = '未連接';
+      if ($('padState').textContent !== 'Not connected') $('padState').textContent = 'Not connected';
       return;
     }
     const keys = Object.fromEntries(pad.buttons.map((b, i) => ['B' + i, b.pressed]));
-    if (box.open) $('padState').textContent = pad.id + ' · ' + (pressed(keys).join(' + ') || '待命');
+    if (box.open) $('padState').textContent = pad.id + ' · ' + (pressed(keys).join(' + ') || 'waiting');
     for (const action of padKeys.feed(keys, null, performance.now(), settings.padMaps[key], allowed()))
       dispatch(action);
   }
@@ -150,10 +150,10 @@ export function remotePanel({ rc, settings, save, dispatch, panel }) {
       data = decode(raw || 0, settings.reverseSwitch);
     $('syncNow').disabled = !live || !data.mode;
     $('btnState').textContent = live
-      ? '撥桿 ' + (data.mode || '—') + ' · 0x' + raw.toString(16).padStart(4, '0') + '　' + latest
+      ? 'Switch ' + (data.mode || '—') + ' · 0x' + raw.toString(16).padStart(4, '0') + ' · ' + latest
       : rc.live
-        ? '搖桿已連線，尚未收到按鍵訊號'
-        : '請先連接遙控器';
+        ? 'Sticks connected, no button signal yet'
+        : 'Connect the remote first';
     for (const k in names) $('btn-' + k).classList.toggle('pressed', live && data.keys[k]);
   };
 }

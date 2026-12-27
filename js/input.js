@@ -7,7 +7,7 @@ export class Input {
     this.rc = rc;
     this.settings = settings; // {stickMode, invert:{throttle,yaw,pitch,roll}, deadzone}
     this.keys = new Set();
-    this.source = '鍵盤';
+    this.source = 'keyboard';
     addEventListener('keydown', (e) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -51,18 +51,18 @@ export class Input {
     if (this.rc.everLive) {
       // the remote was working and dropped out: hold the sticks neutral
       // (the game pauses) instead of silently switching to the keyboard
-      this.source = '遙控器斷線';
+      this.source = 'remote disconnected';
       return { throttle: 0, yaw: 0, pitch: 0, roll: 0, wheel: 0 };
     }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || p.axes.length < 4) continue;
       const moved = p.axes.some((v) => Math.abs(v) > 0.05);
-      if (!moved && this.source !== '手把') continue;
-      this.source = '手把';
+      if (!moved && this.source !== 'gamepad') continue;
+      this.source = 'gamepad';
       return this._fromSticks(p.axes[0], -p.axes[1], p.axes[2], -p.axes[3], 0);
     }
-    this.source = '鍵盤';
+    this.source = 'keyboard';
     this.raw = null;
     const k = (c) => (this.keys.has(c) ? 1 : 0);
     return {

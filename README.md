@@ -1,4 +1,7 @@
-# Neo FPV 練習場
+# Neo FPV Practice Field (English)
+
+An English translation of [khlin712/fpv-simulator](https://github.com/khlin712/fpv-simulator).
+All credit for the simulator goes to the original author.
 
 A free practice simulator for the DJI Neo 2, flown with the RC-N3 remote (or the keyboard).
 
@@ -23,7 +26,7 @@ Data: circuit centre line from [f1-circuits](https://github.com/bacinger/f1-circ
 ## Two players
 
 One drives a race car, the other flies and films it, on two computers (circuit or
-training field). Panel → 練習 → 雙人連線: one opens a room, the other types the
+training field). Settings → Practice → Two players: one opens a room, the other types the
 6-character code. The free public PeerJS server introduces the two computers to each
 other (it sees their network addresses); after that the data goes straight between
 them over WebRTC. There is no relay, so some strict networks cannot connect.

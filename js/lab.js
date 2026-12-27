@@ -3,97 +3,97 @@ import { keys, shape, optics } from './controls.js';
 import { bench, metrics, fit } from './bench.js';
 
 const groups = {
-  '搖桿曲線 · DJI': [
-    ['pitch', '前後 Expo', 0, 0.85, 0.01],
-    ['roll', '側移 Expo', 0, 0.85, 0.01],
-    ['yaw', '轉向 Expo', 0, 0.85, 0.01],
-    ['throttle', '升降 Expo', 0, 0.85, 0.01],
-    ['wheel', '撥輪 Expo', 0, 0.85, 0.01],
+  'Stick curves · DJI': [
+    ['pitch', 'Pitch expo', 0, 0.85, 0.01],
+    ['roll', 'Roll expo', 0, 0.85, 0.01],
+    ['yaw', 'Yaw expo', 0, 0.85, 0.01],
+    ['throttle', 'Climb expo', 0, 0.85, 0.01],
+    ['wheel', 'Wheel expo', 0, 0.85, 0.01],
   ],
-  '機身與煞車 · DJI': [
-    ['accel', '加速倍率', 0.4, 1.4, 0.01],
-    ['brake', '收桿制動', 0.4, 1.3, 0.01],
-    ['reverse', '反向制動', 0.4, 1.4, 0.01],
-    ['jerk', '加速度變化 m/s³', 20, 120, 1],
-    ['attitude', '姿態響應 ms', 30, 150, 5],
-    ['lift', '升降響應', 0.5, 1.3, 0.05],
-    ['yawMax', 'S 轉向 °/s', 60, 240, 1],
-    ['yawAccel', '轉向加速 °/s²', 100, 1500, 10],
-    ['yawBrake', '轉向制動 °/s²', 100, 1800, 10],
-    ['guide', '航向、速度與放桿預測線'],
+  'Airframe and braking · DJI': [
+    ['accel', 'Acceleration ×', 0.4, 1.4, 0.01],
+    ['brake', 'Release braking', 0.4, 1.3, 0.01],
+    ['reverse', 'Reverse braking', 0.4, 1.4, 0.01],
+    ['jerk', 'Jerk m/s³', 20, 120, 1],
+    ['attitude', 'Tilt response ms', 30, 150, 5],
+    ['lift', 'Climb response', 0.5, 1.3, 0.05],
+    ['yawMax', 'S turn rate °/s', 60, 240, 1],
+    ['yawAccel', 'Turn accel. °/s²', 100, 1500, 10],
+    ['yawBrake', 'Turn braking °/s²', 100, 1800, 10],
+    ['guide', 'Heading, speed and release prediction lines'],
   ],
-  '手動飛行 · A / M': [
-    ['pitchRate', 'M 俯仰倍率', 0.2, 1.5, 0.05],
-    ['rollRate', 'M 橫滾倍率', 0.2, 1.5, 0.05],
-    ['yawRate', '偏航倍率', 0.2, 1.5, 0.05],
-    ['pitchTrim', '俯仰 Expo 修正', -0.45, 0.45, 0.01],
-    ['rollTrim', '橫滾 Expo 修正', -0.45, 0.45, 0.01],
-    ['yawTrim', '偏航 Expo 修正', -0.45, 0.45, 0.01],
-    ['fpvThrottle', '油門 Expo', 0, 0.8, 0.01],
-    ['wash', '下降亂流', 0, 0.2, 0.01],
+  'Manual flight · A / M': [
+    ['pitchRate', 'M pitch rate ×', 0.2, 1.5, 0.05],
+    ['rollRate', 'M roll rate ×', 0.2, 1.5, 0.05],
+    ['yawRate', 'Yaw rate ×', 0.2, 1.5, 0.05],
+    ['pitchTrim', 'Pitch expo trim', -0.45, 0.45, 0.01],
+    ['rollTrim', 'Roll expo trim', -0.45, 0.45, 0.01],
+    ['yawTrim', 'Yaw expo trim', -0.45, 0.45, 0.01],
+    ['fpvThrottle', 'Throttle expo', 0, 0.8, 0.01],
+    ['wash', 'Prop wash', 0, 0.2, 0.01],
   ],
-  '風場與推力 · 共用': [
-    ['wind', '基礎風速 m/s', 0, 15, 0.5],
-    ['direction', '吹往 °（北為 0）', 0, 360, 5],
-    ['gust', '陣風幅度 m/s', 0, 6, 0.25],
-    ['drag', '風阻倍率', 0.4, 2, 0.05],
-    ['motor', '馬達響應 ms', 10, 90, 5],
-    ['ground', '近地推力增益', 0, 0.1, 0.005],
+  'Wind and thrust · shared': [
+    ['wind', 'Base wind m/s', 0, 15, 0.5],
+    ['direction', 'Blows towards ° (N = 0)', 0, 360, 5],
+    ['gust', 'Gusts m/s', 0, 6, 0.25],
+    ['drag', 'Drag ×', 0.4, 2, 0.05],
+    ['motor', 'Motor response ms', 10, 90, 5],
+    ['ground', 'Ground effect', 0, 0.1, 0.005],
   ],
-  '輸入與圖傳 · 額外延遲': [
-    ['filter', '輸入平滑 ms', 0, 100, 1],
-    ['control', '控制延遲 ms', 0, 100, 1],
-    ['video', '影像延遲 ms', 0, 200, 1],
-    ['jitter', '延遲波動 ms', 0, 30, 1],
-    ['fps', '影像更新上限', { 0: '不限', 30: '30 FPS', 60: '60 FPS', 120: '120 FPS' }],
+  'Input and video · added delay': [
+    ['filter', 'Input smoothing ms', 0, 100, 1],
+    ['control', 'Control delay ms', 0, 100, 1],
+    ['video', 'Video delay ms', 0, 200, 1],
+    ['jitter', 'Delay jitter ms', 0, 30, 1],
+    ['fps', 'Video frame limit', { 0: 'Unlimited', 30: '30 FPS', 60: '60 FPS', 120: '120 FPS' }],
   ],
-  鏡頭與聲音: [
-    ['axis', '視野角定義', { diagonal: '對角', horizontal: '水平', vertical: '垂直' }],
-    ['aspect', '畫面比例', { auto: '全視窗', wide: '16 : 9', classic: '4 : 3' }],
-    ['gSpeed', '雲台速度 °/s', 15, 120, 5],
-    ['gSmooth', '雲台平滑 ms', 0, 250, 5],
-    ['gFollow', '轉向跟隨 ms', 0, 180, 5],
-    ['compensation', '橫滾補償上限 °', 0, 60, 1],
-    ['exposure', '曝光倍率', 0.6, 1.5, 0.05],
-    ['vibration', '鏡頭震動 °', 0, 0.6, 0.01],
-    ['lens', '邊緣畸變', -0.1, 0.1, 0.01],
-    ['soundView', '聲音視角', { auto: '隨視角（第一人稱＝機載）', aboard: '機載', outside: '機外', phone: '手機遠端（飛遠就聽不到）' }],
-    ['windAudio', '風切音量', 0, 1, 0.05],
+  'Camera and sound': [
+    ['axis', 'FOV measured', { diagonal: 'Diagonal', horizontal: 'Horizontal', vertical: 'Vertical' }],
+    ['aspect', 'Aspect ratio', { auto: 'Full window', wide: '16 : 9', classic: '4 : 3' }],
+    ['gSpeed', 'Gimbal speed °/s', 15, 120, 5],
+    ['gSmooth', 'Gimbal smoothing ms', 0, 250, 5],
+    ['gFollow', 'Yaw follow ms', 0, 180, 5],
+    ['compensation', 'Roll compensation limit °', 0, 60, 1],
+    ['exposure', 'Exposure ×', 0.6, 1.5, 0.05],
+    ['vibration', 'Camera shake °', 0, 0.6, 0.01],
+    ['lens', 'Edge distortion', -0.1, 0.1, 0.01],
+    ['soundView', 'Sound position', { auto: 'Follow view (first person = onboard)', aboard: 'Onboard', outside: 'Outside', phone: 'At the phone (fades with distance)' }],
+    ['windAudio', 'Wind noise', 0, 1, 0.05],
   ],
 };
 const profiles = {
   'Neo 2 · S': ['S', {}, 100],
-  平滑空拍: ['N', { pitch: 0.4, roll: 0.4, yaw: 0.5, gSmooth: 165, yawAccel: 300 }, 100],
-  '高速挑戰 1.5×': ['S', { brake: 1 }, 100, 1.5],
-  'FPV 入門': ['A', { axis: 'vertical', fpvThrottle: 0.25 }, 78],
+  'Smooth filming': ['N', { pitch: 0.4, roll: 0.4, yaw: 0.5, gSmooth: 165, yawAccel: 300 }, 100],
+  'High-speed challenge 1.5×': ['S', { brake: 1 }, 100, 1.5],
+  'FPV beginner': ['A', { axis: 'vertical', fpvThrottle: 0.25 }, 78],
   'FPV Acro': ['M', { axis: 'vertical', filter: 0 }, 90],
 };
 const $ = (id) => document.getElementById(id);
-const labels = ['前後', '側移', '轉向', '升降', '撥輪'];
+const labels = ['Pitch', 'Roll', 'Yaw', 'Climb', 'Wheel'];
 const colors = ['#56ddac', '#75bfff', '#ffbe68', '#d692ff', '#f27b86'];
 const physical = ['lx', 'ly', 'rx', 'ry', 'wheel'];
 export function buildLab({ s, rc, input, save, refresh, mode }) {
   const lab = $('lab'),
     h = s.handling;
-  lab.innerHTML = `<summary>飛行手感實驗室 <small>ENGINE 2.0</small></summary>
- <div class="note">動態參數與視野為估值。調整立即生效，切換預設會重開練習。先儲存可保留目前設定。</div>
- <div class="row"><select id="profiles" aria-label="設定檔"></select><button id="loadPreset">套用</button><button id="storePreset">另存</button></div>
- <div class="row"><button id="testFlight" class="primary">自由試飛</button><button id="restoreLab">還原 S 預設</button></div>
+  lab.innerHTML = `<summary>Flight handling lab <small>ENGINE 2.0</small></summary>
+ <div class="note">Handling values and field of view are estimates. Changes apply immediately; switching presets restarts the exercise. Save first to keep your current settings.</div>
+ <div class="row"><select id="profiles" aria-label="Profile"></select><button id="loadPreset">Apply</button><button id="storePreset">Save as</button></div>
+ <div class="row"><button id="testFlight" class="primary">Test flight</button><button id="restoreLab">Restore S defaults</button></div>
  <div id="labStatus" role="status"></div>
- <details><summary>遙控器校準與診斷</summary>
- <p class="note">RC-N3 先放開雙桿和撥輪，取樣 1 秒後依提示繞滿兩圈，撥輪轉到兩端。死區數值為百分比，優先於共用設定。</p>
- <button id="calibrate">開始校準</button> <button id="resetCal">清除校準</button>
- <p id="calStatus"></p><table><thead><tr><th>軸</th><th>原始</th><th>校準</th><th>曲線後</th><th>死區</th></tr></thead>
- <tbody>${keys.map((k, i) => `<tr><td>${labels[i]}</td><td id="raw${k}"></td><td id="in${k}"></td><td id="out${k}"></td><td><input type="number" aria-label="${labels[i]}死區" id="dz${k}" min="0" max="20" step=".1"></td></tr>`).join('')}</tbody></table><div class="note" id="timing"></div></details>
+ <details><summary>Remote calibration and diagnostics</summary>
+ <p class="note">Let go of both sticks and the wheel for the 1-second sample. Then, when prompted, move both sticks around their full range twice and turn the wheel to both ends. Deadzones are percentages and override the shared setting.</p>
+ <button id="calibrate">Start calibration</button> <button id="resetCal">Clear calibration</button>
+ <p id="calStatus"></p><table><thead><tr><th>Axis</th><th>Raw</th><th>Calibrated</th><th>After curve</th><th>Deadzone</th></tr></thead>
+ <tbody>${keys.map((k, i) => `<tr><td>${labels[i]}</td><td id="raw${k}"></td><td id="in${k}"></td><td id="out${k}"></td><td><input type="number" aria-label="${labels[i]} deadzone" id="dz${k}" min="0" max="20" step=".1"></td></tr>`).join('')}</tbody></table><div class="note" id="timing"></div></details>
  ${Object.entries(groups)
    .map(
      ([name, rows], i) => `<details><summary>${name} <span class="changed-count" id="chg-${i}"></span></summary>
- <div class="row"><button class="group-reset" data-group="${i}">還原這組預設</button></div>
+ <div class="row"><button class="group-reset" data-group="${i}">Restore this group’s defaults</button></div>
  ${i === 0 ? '<canvas id="curves" width="600" height="240"></canvas>' : ''}
- ${i === 1 ? '<p class="note">白線為機頭方向，黃線為當前速度，青線為立即回中後的估計軌跡。預測線不判斷碰撞。</p>' : ''}
- ${i === 2 ? '<p class="note">倍率與修正套用至面板下方的 A/M 基準轉速和 Expo。A 偏航上限 200°/s。</p>' : ''}
- ${i === 4 ? '<p class="note">疊加於現有裝置延遲。只延遲飛行畫面，儀表即時更新。</p>' : ''}
- ${i === 5 ? '<div id="angles" class="note"></div><div class="row"><button id="phone">手機 16:9</button><button id="wide">FPV 廣角</button></div>' : ''}
+ ${i === 1 ? '<p class="note">White line: heading. Yellow line: current speed. Cyan line: estimated path if you centre the sticks now. The prediction ignores collisions.</p>' : ''}
+ ${i === 2 ? '<p class="note">Multipliers and trims apply to the base A/M rate and expo set in this panel. Yaw in A is limited to 200°/s.</p>' : ''}
+ ${i === 4 ? '<p class="note">Added on top of your device’s own delay. Only the flight picture is delayed; the flight data stays live.</p>' : ''}
+ ${i === 5 ? '<div id="angles" class="note"></div><div class="row"><button id="phone">Phone 16:9</button><button id="wide">FPV wide</button></div>' : ''}
  ${rows
    .map(
      ([k, label, min, max, step], j) =>
@@ -110,19 +110,19 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
    .join('')}</details>`,
    )
    .join('')}
- <details><summary>真機對照 · S 1× 無風</summary>
- <p class="note">目前所有手感參數都是估計值。用真機 Neo 2 照下面的方法量，填進「實測」欄，再按「擬合參數」，模擬器就會往真機的手感調。不必全部都量，填幾項就調幾項。</p>
+ <details><summary>Compare with a real drone · S 1×, no wind</summary>
+ <p class="note">All handling values are currently estimates. Measure a real Neo 2 as described below, fill in the “Measured” column and press “Fit values” to bring the simulator closer to the real drone. You do not need every item; it adjusts the ones you fill in.</p>
  <ol class="note measure-steps">
-  <li><b>準備</b>：找空曠、無風（或微風）的地方，S 模式，高度 10 m 左右。在 DJI Fly 打開螢幕錄影（或用另一支手機錄影），之後一格一格看畫面上的速度和時間。</li>
-  <li><b>1 秒／2 秒速度</b>：懸停靜止，右搖桿一次推到底，記下 1 秒和 2 秒時 DJI Fly 顯示的水平速度（H.S）。</li>
-  <li><b>停止距離／停止時間</b>：滿桿飛 6 秒以上到全速，放開搖桿。從放開那一刻到速度低於 0.2 m/s，量花了幾秒、飛了幾公尺（看地圖或地面參照物，例如球場的線）。</li>
-  <li><b>半桿速度</b>：右搖桿推一半穩住，等速度不再變化，記下速度。</li>
-  <li><b>轉向 180°</b>：懸停，左搖桿往右打到底，量機頭轉半圈要幾秒。</li>
-  <li><b>上升／下降 0.5 秒</b>：懸停，左搖桿推到底 0.5 秒時的垂直速度（V.S）；下降前先回中 1 秒，再拉到底量一次。</li>
-  <li><b>俯轉 60°</b>：雲台在水平，撥輪轉到底，量鏡頭從 0° 轉到 -60° 要幾秒。</li>
+  <li><b>Preparation</b>: find an open place with no wind (or a light breeze), S mode, about 10 m high. Record the screen in DJI Fly (or film it with another phone), then step through the frames to read speed and time.</li>
+  <li><b>Speed at 1 s / 2 s</b>: from a still hover, push the right stick fully forward in one go and note the horizontal speed (H.S) DJI Fly shows at 1 and 2 seconds.</li>
+  <li><b>Stopping distance / time</b>: fly at full stick for over 6 seconds to reach top speed, then let go. Measure the seconds and metres from release until the speed drops below 0.2 m/s (use the map or ground markers such as pitch lines).</li>
+  <li><b>Half-stick speed</b>: hold the right stick halfway until the speed settles, then note it.</li>
+  <li><b>180° turn</b>: from a hover, push the left stick fully right and time how long the nose takes to turn half a circle.</li>
+  <li><b>Climb / descent at 0.5 s</b>: from a hover, push the left stick fully up and note the vertical speed (V.S) at 0.5 seconds. Centre it for 1 second, then pull fully down and measure again.</li>
+  <li><b>60° camera tilt</b>: with the gimbal level, turn the wheel all the way and time the camera going from 0° to -60°.</li>
  </ol>
- <p class="note">量 2–3 次取平均會更準。模擬這邊的測試固定是 S 1×、無風、校準後輸入、不含圖傳延遲。</p>
- <table><thead><tr><th>測項</th><th>模擬</th><th>實測</th><th>差值</th></tr></thead><tbody>${Object.entries(
+ <p class="note">Averaging 2–3 measurements is more accurate. The simulated test always uses S 1×, no wind and calibrated input, without video delay.</p>
+ <table><thead><tr><th>Test</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead><tbody>${Object.entries(
    metrics,
  )
    .map(
@@ -130,11 +130,11 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
        `<tr><td>${v}</td><td id="m-${k}"></td><td><input type="number" min="0" step=".01" aria-label="${v}" id="t-${k}"></td><td id="d-${k}"></td></tr>`,
    )
    .join('')}</tbody></table>
- <div class="row"><button id="measure">重新量測</button><button id="fit">擬合參數</button><button id="undoFit">撤銷</button><button id="csv">匯出曲線</button></div><p id="fitStatus"></p>
- <p class="note">視野與端到端延遲需另行量測。以下用同一水平面上的參照物換算水平視野，延遲為真機減去本機。</p><div class="row">畫面全寬 <input type="number" min=".01" id="widthM" aria-label="全寬公尺"> m　距離 <input type="number" min=".01" id="distM" aria-label="距離公尺"> m</div>
- <div class="row">真機 <input type="number" min="0" id="remoteMs" aria-label="真機毫秒"> ms　本機 <input type="number" id="localMs" min="0" aria-label="本機毫秒"> ms</div>
- <button id="applyOptics">換算視野與額外影像延遲</button><p id="opticsStatus"></p>
- <textarea id="memo" placeholder="真機量測筆記"></textarea></details>`;
+ <div class="row"><button id="measure">Measure again</button><button id="fit">Fit values</button><button id="undoFit">Undo</button><button id="csv">Export curves</button></div><p id="fitStatus"></p>
+ <p class="note">Field of view and end-to-end delay are measured separately. Below, horizontal field of view is worked out from a reference object on one level plane; delay is the real drone minus this computer.</p><div class="row">Full picture width <input type="number" min=".01" id="widthM" aria-label="Full width in metres"> m · distance <input type="number" min=".01" id="distM" aria-label="Distance in metres"> m</div>
+ <div class="row">Real drone <input type="number" min="0" id="remoteMs" aria-label="Real drone in milliseconds"> ms · this computer <input type="number" id="localMs" min="0" aria-label="This computer in milliseconds"> ms</div>
+ <button id="applyOptics">Work out field of view and added video delay</button><p id="opticsStatus"></p>
+ <textarea id="memo" placeholder="Notes from real measurements"></textarea></details>`;
   const rows = Object.values(groups).flat();
   function draw() {
     const ctx = $('curves').getContext('2d');
@@ -152,11 +152,11 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
       h.aspect === 'wide' ? 16 / 9 : h.aspect === 'classic' ? 4 / 3 : innerWidth / innerHeight,
     );
     $('angles').textContent =
-      '水平 ' +
+      'Horizontal ' +
       a.horizontal.toFixed(1) +
-      '°　垂直 ' +
+      '° · vertical ' +
       a.vertical.toFixed(1) +
-      '°　對角 ' +
+      '° · diagonal ' +
       a.diagonal.toFixed(1) +
       '°';
   }
@@ -183,7 +183,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
         if (changed) n++;
         $('lab-' + k).closest('.row').classList.toggle('changed', changed);
       }
-      $('chg-' + i).textContent = n ? `已改 ${n} 項` : '';
+      $('chg-' + i).textContent = n ? `${n} changed` : '';
     });
   }
   lab.querySelectorAll('.group-reset').forEach((b) => {
@@ -193,7 +193,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
       sync();
       save();
       refresh(false);
-      $('labStatus').textContent = '已還原「' + name + '」';
+      $('labStatus').textContent = 'Restored “' + name + '”';
     };
   });
   for (const [k] of rows)
@@ -209,7 +209,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
   const files = JSON.parse(localStorage.getItem('neo2Profiles') || '[]');
   function list() {
     $('profiles').replaceChildren(
-      ...[...Object.keys(profiles), ...files.map((x) => '個人 · ' + x.name)].map((x, i) => new Option(x, i)),
+      ...[...Object.keys(profiles), ...files.map((x) => 'My profile · ' + x.name)].map((x, i) => new Option(x, i)),
     );
   }
   list();
@@ -231,14 +231,14 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     'sound',
   ];
   $('storePreset').onclick = () => {
-    const name = prompt('設定檔名稱', '我的手感 ' + (files.length + 1))?.trim();
+    const name = prompt('Profile name', 'My handling ' + (files.length + 1))?.trim();
     if (!name) return;
     const file = structuredClone({ name, h, settings: Object.fromEntries(fields.map((k) => [k, s[k]])) });
     files.push(file);
     localStorage.setItem('neo2Profiles', JSON.stringify(files));
     list();
     $('profiles').selectedIndex = $('profiles').length - 1;
-    $('labStatus').textContent = '已儲存 ' + name;
+    $('labStatus').textContent = 'Saved ' + name;
   };
   function load(i) {
     const preset = Object.values(profiles)[i];
@@ -263,7 +263,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     before = null;
     sync();
     refresh(true);
-    $('labStatus').textContent = '已套用 ' + $('profiles').selectedOptions[0].text;
+    $('labStatus').textContent = 'Applied ' + $('profiles').selectedOptions[0].text;
   }
   $('restoreLab').onclick = () => {
     $('profiles').selectedIndex = 0;
@@ -314,22 +314,22 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     s.rcCenter = { lx: 0, ly: 0, rx: 0, ry: 0, wheel: 0 };
     sync();
     save();
-    status.textContent = '已清除';
-    $('calibrate').textContent = '開始校準';
+    status.textContent = 'Cleared';
+    $('calibrate').textContent = 'Start calibration';
   };
   $('calibrate').onclick = () => {
     if (!rc.live) {
-      status.textContent = '請先連接 RC-N3';
+      status.textContent = 'Connect the remote first';
       return;
     }
     if (!range) {
       samples = [];
       started = performance.now();
-      status.textContent = '請放開搖桿與撥輪…';
+      status.textContent = 'Let go of the sticks and wheel…';
       return;
     }
     if (physical.some((k) => range[k].min > -0.5 || range[k].max < 0.5)) {
-      status.textContent = '行程不足，請把雙桿和撥輪推到兩端。';
+      status.textContent = 'Not enough travel. Move both sticks and the wheel to both ends.';
       return;
     }
     s.range = range;
@@ -342,9 +342,9 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
       s.range[axis].noise = Math.max(...samples.map((a) => Math.abs(a[axis] - avg)));
       s.zones[k] = Math.min(0.2, 0.012 + s.range[axis].noise);
     });
-    status.textContent = '校準完成，中心抖動及行程已儲存。';
+    status.textContent = 'Calibration complete. Centre jitter and travel saved.';
     samples = range = null;
-    $('calibrate').textContent = '開始校準';
+    $('calibrate').textContent = 'Start calibration';
     sync();
     save();
   };
@@ -352,8 +352,8 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     if (!samples) return;
     if (!rc.live || !$('panel').classList.contains('open')) {
       samples = range = null;
-      status.textContent = '已取消校準';
-      $('calibrate').textContent = '開始校準';
+      status.textContent = 'Calibration cancelled';
+      $('calibrate').textContent = 'Start calibration';
       return;
     }
     if (packet === rc.packetCount) return;
@@ -365,19 +365,19 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
         range[k].max = Math.max(range[k].max, a[k]);
       });
       status.textContent =
-        '繞滿兩圈，再轉動撥輪　' +
+        'Circle both sticks twice, then turn the wheel · ' +
         physical.map((k) => k + ' ' + Math.round((range[k].max - range[k].min) * 50) + '%').join(' ');
       return;
     }
     if (physical.some((k) => Math.abs(a[k]) > 0.12)) {
       samples = null;
-      status.textContent = '中心取樣失敗，請放開後重試。';
+      status.textContent = 'Centre sampling failed. Let go and try again.';
       return;
     }
     samples.push(a);
     if (now - started > 1000 && samples.length >= 8) {
       range = Object.fromEntries(physical.map((k) => [k, { min: 0, max: 0 }]));
-      $('calibrate').textContent = '完成行程校準';
+      $('calibrate').textContent = 'Finish calibration';
     }
   }
   let before;
@@ -413,14 +413,14 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
       if (angle >= 35 && angle <= 150) {
         s.fov = angle;
         h.axis = 'horizontal';
-        report.push('水平 ' + angle + '°');
-      } else report.push('水平視野超出 35–150°');
+        report.push('Horizontal ' + angle + '°');
+      } else report.push('Horizontal field of view is outside 35–150°');
     }
     if (remote && local && +remote >= 0 && +local >= 0) {
       h.video = clamp(Math.round(remote - local - h.control), 0, 200);
-      report.push('扣除控制延遲後另加 ' + h.video + ' ms');
+      report.push('After subtracting control delay, added ' + h.video + ' ms');
     }
-    $('opticsStatus').textContent = report.join(' · ') || '請輸入一組完整數據';
+    $('opticsStatus').textContent = report.join(' · ') || 'Enter one complete set of values';
     sync();
     refresh(false);
   };
@@ -435,7 +435,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
   }
   $('fit').onclick = () => {
     if (!Object.keys(targets()).length) {
-      $('fitStatus').textContent = '先填寫至少一筆正值。';
+      $('fitStatus').textContent = 'Fill in at least one positive value first.';
       return;
     }
     before = { ...h };
@@ -444,17 +444,17 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     sync();
     refresh(false);
     $('fitStatus').textContent =
-      '已套用試算 · 加速 ' +
+      'Fitted values applied · acceleration ' +
       h.accel +
-      ' / 收桿 ' +
+      ' / release ' +
       h.brake +
-      ' / 前後 Expo ' +
+      ' / pitch expo ' +
       h.pitch +
-      ' / 轉向 ' +
+      ' / turn ' +
       h.yawMax +
-      '°/s · 升降 ' +
+      '°/s · climb ' +
       h.lift +
-      ' · 雲台 ' +
+      ' · gimbal ' +
       h.gSpeed +
       '°/s';
   };
@@ -465,7 +465,7 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
       measure();
       sync();
       refresh(false);
-      $('fitStatus').textContent = '已撤銷';
+      $('fitStatus').textContent = 'Undone';
     }
   };
   $('csv').onclick = () => {
@@ -512,14 +512,14 @@ export function buildLab({ s, rc, input, save, refresh, mode }) {
     });
     $('timing').textContent =
       input.source +
-      ' · 畫面間隔 ' +
+      ' · frame interval ' +
       Math.round(dt * 1000) +
       ' ms' +
       (rc.live
-        ? ' · ' + rc.hz + ' Hz · 最新封包 ' + Math.max(0, Math.round(now - rc.lastPacketAt)) + ' ms 前'
+        ? ' · ' + rc.hz + ' Hz · last packet ' + Math.max(0, Math.round(now - rc.lastPacketAt)) + ' ms ago'
         : '') +
       (s.range
-        ? ' · 中心最大偏移 ' +
+        ? ' · max centre offset ' +
           (100 * Math.max(...physical.map((k) => s.range[k]?.noise || 0))).toFixed(1) +
           '%'
         : '');

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Neo FPV 練習場</title>
+<title>Neo FPV Practice Field</title>
 <style>
   :root { --fg: #f4f7fb; --dim: #aab4c3; --accent: #19e36b; --warn: #ffb020; --bad: #ff4d4d; --panel: rgba(14,18,26,0.94); --chip: rgba(10,14,20,0.55); }
   * { box-sizing: border-box; }
@@ -161,13 +161,13 @@
   <div id="safari-note" style="position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(8,12,20,.82);font-family:-apple-system,'PingFang TC',sans-serif">
     <div style="max-width:420px;margin:20px;padding:26px 26px 20px;border-radius:16px;background:#1b2330;color:#eef2f7;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center">
       <div style="font-size:34px;line-height:1">⚠️</div>
-      <h2 style="margin:10px 0 8px;font-size:20px">Safari 無法使用</h2>
-      <p style="margin:0 0 6px;line-height:1.6;color:#c9d2de">這個模擬器需要 <b>Chrome</b>（或 Edge）才能連接 DJI RC-N3 遙控器並正常運作。</p>
-      <p style="margin:0 0 18px;line-height:1.6;color:#c9d2de">請改用 Chrome 開啟此網址，或下載 Mac App。</p>
+      <h2 style="margin:10px 0 8px;font-size:20px">Safari is not supported</h2>
+      <p style="margin:0 0 6px;line-height:1.6;color:#c9d2de">This simulator needs <b>Chrome</b> (or Edge) to connect a DJI remote and run properly.</p>
+      <p style="margin:0 0 18px;line-height:1.6;color:#c9d2de">Open this address in Chrome, or download the Mac app.</p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-        <button id="safari-copy" style="padding:10px 16px;border:0;border-radius:10px;background:#2f8cff;color:#fff;font-size:15px;cursor:pointer">複製網址</button>
-        <a href="https://github.com/khlin712/fpv-simulator/releases/latest" style="padding:10px 16px;border-radius:10px;background:#2b3646;color:#eef2f7;font-size:15px;text-decoration:none">下載 Mac App</a>
-        <button id="safari-close" style="padding:10px 16px;border:0;border-radius:10px;background:transparent;color:#8b97a8;font-size:15px;cursor:pointer">仍要繼續</button>
+        <button id="safari-copy" style="padding:10px 16px;border:0;border-radius:10px;background:#2f8cff;color:#fff;font-size:15px;cursor:pointer">Copy address</button>
+        <a href="https://github.com/khlin712/fpv-simulator/releases/latest" style="padding:10px 16px;border-radius:10px;background:#2b3646;color:#eef2f7;font-size:15px;text-decoration:none">Download Mac app (original, in Chinese)</a>
+        <button id="safari-close" style="padding:10px 16px;border:0;border-radius:10px;background:transparent;color:#8b97a8;font-size:15px;cursor:pointer">Continue anyway</button>
       </div>
     </div>
   </div>
@@ -181,11 +181,11 @@
       document.getElementById('safari-close').onclick = () => note.remove();
       document.getElementById('safari-copy').onclick = (e) => {
         navigator.clipboard?.writeText(location.href);
-        e.target.textContent = '已複製，請貼到 Chrome';
+        e.target.textContent = 'Copied. Paste it into Chrome';
       };
     })();
   </script>
-<div id="loading" role="status">載入場景…</div>
+<div id="loading" role="status">Loading scene…</div>
 <div id="app"></div>
 
 <!-- DJI HUD -->
@@ -207,7 +207,7 @@
 <div id="center" class="hud"></div>
 <div id="crosshair" class="hud opt">+</div>
 <div id="groundInfo" class="hud opt" hidden></div>
-<div class="hud opt" id="orientation" hidden><b>機左紅單紋</b>　<span style="color:#ff9742"><span class="tailname">橘色機尾</span></span>　<b>機右綠雙紋</b></div>
+<div class="hud opt" id="orientation" hidden><b>Left: one red stripe</b> · <span style="color:#ff9742"><span class="tailname">Orange tail</span></span> · <b>Right: two green stripes</b></div>
 <div id="pointer" class="hud opt"><div class="ring"></div><div class="arrow"></div><div class="mark"></div><div class="behind"></div></div>
 <div id="sticks" class="hud opt">
   <div class="stick" id="stickL"><div class="dot"></div></div>
@@ -225,177 +225,177 @@
 <div id="resultCard" class="card"></div>
 <div id="crashCard" class="card"></div>
 
-<button id="openPanel">⚙ 設定 (Tab)</button>
+<button id="openPanel">⚙ Settings (Tab)</button>
 
 <div id="panel">
   <header>
-    <div class="ptitle"><h2>Neo FPV 練習場</h2><button id="closePanel" aria-label="關閉設定">×</button></div>
+    <div class="ptitle"><h2>Neo FPV Practice Field</h2><button id="closePanel" aria-label="Close settings">×</button></div>
     <div class="pstatus" id="pstatus"></div>
     <nav id="jump" role="tablist">
-      <button data-tab="practice" role="tab">🎯<span>練習</span></button>
-      <button data-tab="flight" role="tab">🚁<span>飛行</span></button>
-      <button data-tab="view" role="tab">🖥<span>畫面</span></button>
-      <button data-tab="remote" role="tab">🎮<span>遙控器</span></button>
-      <button data-tab="more" role="tab">⚙<span>更多</span></button>
+      <button data-tab="practice" role="tab">🎯<span>Practice</span></button>
+      <button data-tab="flight" role="tab">🚁<span>Flight</span></button>
+      <button data-tab="view" role="tab">🖥<span>View</span></button>
+      <button data-tab="remote" role="tab">🎮<span>Remote</span></button>
+      <button data-tab="more" role="tab">⚙<span>More</span></button>
     </nav>
   </header>
 
   <section class="tab" data-tab="practice">
-    <div class="group"><div class="glabel">場地</div><div class="seg wide" id="placeSeg"></div></div>
+    <div class="group"><div class="glabel">Location</div><div class="seg wide" id="placeSeg"></div></div>
     <div class="group" id="raceGroup" hidden>
-      <div class="glabel">賽車速度</div>
+      <div class="glabel">Race car speed</div>
       <div class="seg wide" id="raceSeg">
-        <button data-v="match">配合機型</button>
+        <button data-v="match">Match drone</button>
         <button data-v="30">30%</button>
         <button data-v="50">50%</button>
         <button data-v="75">75%</button>
-        <button data-v="100">真實</button>
+        <button data-v="100">Real</button>
       </div>
-      <div class="note"><span id="raceNow"></span>「配合機型」會跟著你選的機型和飛行模式調整，讓你追得上；百分比是真實比賽速度的比例。</div>
+      <div class="note"><span id="raceNow"></span>“Match drone” follows your aircraft and flight mode so you can keep up. Percentages are a share of real race speed.</div>
     </div>
-    <details class="group fold" id="duoBox"><summary>雙人連線 · 一人開車、一人飛</summary>
-      <div id="duoOff" class="note">這個場地沒有賽車。請先切到「F1 賽車場」或「訓練場」。</div>
+    <details class="group fold" id="duoBox"><summary>Two players · one drives, one flies</summary>
+      <div id="duoOff" class="note">There are no race cars here. Switch to “F1 circuit” or “Training field” first.</div>
       <div id="duoOn">
         <div id="duoStart">
-          <div class="glabel sub">我要</div>
-          <div class="seg wide" id="duoRole"><button data-v="fly">🚁 飛飛機</button><button data-v="drive">🏎 開車</button></div>
-          <div class="row btnrow"><button id="duoHost" class="primary">建立房間</button></div>
-          <div class="glabel sub">或加入對方的房間</div>
-          <div class="row btnrow"><input id="duoCode" class="mono" maxlength="8" placeholder="6 碼代碼" aria-label="房間代碼" autocomplete="off" spellcheck="false"><button id="duoJoin">加入</button></div>
-          <div class="row btnrow"><button id="duoSolo">自己先練開車</button></div>
+          <div class="glabel sub">I want to</div>
+          <div class="seg wide" id="duoRole"><button data-v="fly">🚁 Fly</button><button data-v="drive">🏎 Drive</button></div>
+          <div class="row btnrow"><button id="duoHost" class="primary">Create room</button></div>
+          <div class="glabel sub">Or join the other player’s room</div>
+          <div class="row btnrow"><input id="duoCode" class="mono" maxlength="8" placeholder="6-char code" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="duoJoin">Join</button></div>
+          <div class="row btnrow"><button id="duoSolo">Practise driving alone</button></div>
         </div>
         <div id="duoRoom" hidden>
-          <div id="duoCodeRow"><div class="glabel sub">房間代碼</div><div id="duoBig" class="mono"></div><button id="duoCopy">複製代碼</button></div>
+          <div id="duoCodeRow"><div class="glabel sub">Room code</div><div id="duoBig" class="mono"></div><button id="duoCopy">Copy code</button></div>
           <div class="note" id="duoNow"></div>
-          <div class="row btnrow"><button id="duoSwap">交換角色</button><button id="duoLeave">離開</button></div>
+          <div class="row btnrow"><button id="duoSwap">Swap roles</button><button id="duoLeave">Leave</button></div>
         </div>
         <div id="duoMsg" class="note" role="status"></div>
-        <details class="help"><summary>開車操作與連線說明</summary>
-          <div class="note"><kbd>W</kbd><kbd>S</kbd> 油門／煞車（停下後按住倒車）　<kbd>A</kbd><kbd>D</kbd> 轉向　<kbd>空白</kbd> 手煞車<br><kbd>V</kbd> 車尾／車上視角　<kbd>C</kbd> 回頭看　<kbd>R</kbd> 回到賽道<br>方向鍵、遊戲手把（RT／LT／左搖桿）和 RC-N3（左桿上下油門煞車、右桿左右轉向）也可以開。<br>配對用公開的 PeerJS 服務交換兩台電腦的網路位址，接上後資料直接在兩台之間傳。代碼只給你要一起玩的人。</div>
+        <details class="help"><summary>Driving controls and connection help</summary>
+          <div class="note"><kbd>W</kbd><kbd>S</kbd> throttle / brake (hold after stopping to reverse) · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> handbrake<br><kbd>V</kbd> chase / onboard view · <kbd>C</kbd> look back · <kbd>R</kbd> return to track<br>Arrow keys, a gamepad (RT / LT / left stick) and a DJI remote (left stick up/down for throttle and brake, right stick left/right to steer) also work.<br>Pairing uses the public PeerJS service to exchange the two computers’ network addresses; after that, data goes directly between them. Only give the code to the person you want to play with.</div>
         </details>
       </div>
     </details>
     <div id="taskSeg" class="tasks"></div>
     <div class="taskinfo">
       <div class="note" id="taskDesc"></div>
-      <div id="noseOptions" hidden><label class="check"><input type="checkbox" id="noseHints"> 顯示對頭打桿提示與機身圖例</label></div>
-      <label class="check"><input type="checkbox" id="brakeHint"> 精準煞停：顯示預估停止點（藍色錐）</label>
+      <div id="noseOptions" hidden><label class="check"><input type="checkbox" id="noseHints"> Show nose-in stick hints and aircraft legend</label></div>
+      <label class="check"><input type="checkbox" id="brakeHint"> Precision braking: show predicted stopping point (blue cone)</label>
     </div>
   </section>
 
   <section class="tab" data-tab="flight">
     <div class="group">
-      <div class="glabel">機型</div>
+      <div class="glabel">Aircraft</div>
       <div class="seg wide" id="craftSeg"></div>
-      <div class="note" id="craftNote" hidden>真的 DJI FPV 不支援 RC-N3，要用它自己的 FPV 遙控器；這裡讓你用 N3 練同樣的速度與慣性。遙控器的 C 檔在這台等於 N 檔。</div>
-      <label class="check" id="levelRow" hidden><input type="checkbox" id="levelView"> 畫面保持水平（真機是單軸雲台，側飛時畫面會跟著傾斜）</label>
+      <div class="note" id="craftNote" hidden>The real DJI FPV does not support the RC-N3 and needs its own FPV remote. Here you can use your remote to practise its speed and momentum. The remote’s C position acts as N on this aircraft.</div>
+      <label class="check" id="levelRow" hidden><input type="checkbox" id="levelView"> Keep the horizon level (the real one has a single-axis gimbal, so the picture tilts when flying sideways)</label>
     </div>
     <div class="group">
-      <div class="glabel">飛行模式</div>
+      <div class="glabel">Flight mode</div>
       <div class="seg wide" id="modeSeg">
-        <button data-v="C">C<small>平穩</small></button>
-        <button data-v="N">N<small>一般</small></button>
-        <button data-v="S">S<small>運動</small></button>
-        <button data-v="A">A<small>自穩</small></button>
-        <button data-v="M">M<small>手動</small></button>
+        <button data-v="C">C<small>Cine</small></button>
+        <button data-v="N">N<small>Normal</small></button>
+        <button data-v="S">S<small>Sport</small></button>
+        <button data-v="A">A<small>Angle</small></button>
+        <button data-v="M">M<small>Manual</small></button>
       </div>
-      <details class="help"><summary>模式說明</summary>
-        <div class="note">C/N/S 的速度依照 DJI 官方規格：放開搖桿自動煞車、定點懸停。<br>
-        C／N／S 在空中按空白鍵會先減速再降落，再按一次或推升可取消。也可自行下降，落地後油門保持最低 1 秒停槳。<br>
-        A 自穩（FPV Angle 模式）：會自動回正，但油門要自己控制，鏡頭跟著機身傾斜。M 手動（Acro）：完全手動。A／M 的空白鍵會立即停槳。<br>
-        真機 Neo 2 搭 RC-N3 沒有 A/M 模式，要換 FPV 遙控器 3 才能手動飛；這兩個是為之後升級做準備。</div>
+      <details class="help"><summary>About the modes</summary>
+        <div class="note">C/N/S speeds follow DJI’s official specs: let go of the sticks and the drone brakes and hovers in place.<br>
+        In C/N/S, pressing Space in the air slows down and then lands; press again or push up to cancel. You can also descend yourself: after touchdown, hold the throttle fully down for 1 second to stop the motors.<br>
+        A (FPV Angle mode): self-levels, but you control the throttle and the camera tilts with the aircraft. M (Acro): fully manual. In A/M, Space stops the motors immediately.<br>
+        The real Neo 2 has no A/M modes with the RC-N3; manual flight needs the FPV Remote Controller 3. These two are here to prepare for that upgrade.</div>
       </details>
     </div>
     <div class="group" id="sportGroup">
-      <div class="glabel">S 模式速度倍率</div>
+      <div class="glabel">S mode speed multiplier</div>
       <div class="slider"><input type="range" id="sportMul" min="1" max="2" step="0.1"><span class="val mono" id="sportMulV"></span></div>
       <div class="note" id="sportNote"></div>
     </div>
-    <details class="group fold"><summary>各模式規格</summary>
+    <details class="group fold"><summary>Mode specifications</summary>
       <table id="paramTable"></table>
-      <div class="note"><span style="color:var(--warn)">橘色</span>＝DJI 沒有公布，目前是估計值，之後可以用真機實測校正。</div>
+      <div class="note"><span style="color:var(--warn)">Orange</span> = not published by DJI. These are estimates that can be corrected later with real flight measurements.</div>
     </details>
-    <details class="group fold"><summary>A / M 手感</summary>
-      <div class="slider"><label>最大轉速</label><input type="range" id="rate" min="150" max="900" step="10"><span class="val mono" id="rateV"></span></div>
+    <details class="group fold"><summary>A / M handling</summary>
+      <div class="slider"><label>Max rate</label><input type="range" id="rate" min="150" max="900" step="10"><span class="val mono" id="rateV"></span></div>
       <div class="slider"><label>Expo</label><input type="range" id="expo" min="0" max="0.9" step="0.05"><span class="val mono" id="expoV"></span></div>
-      <div class="slider"><label>推重比</label><input type="range" id="twr" min="2" max="8" step="0.1"><span class="val mono" id="twrV"></span></div>
-      <div class="slider"><label>鏡頭上仰</label><input type="range" id="uptilt" min="0" max="45" step="5"><span class="val mono" id="uptiltV"></span></div>
-      <label class="check"><input type="checkbox" id="centerHover"> 油門回中 = 懸停推力（RC-N3 建議開）</label>
-      <div class="note">只是把搖桿中點對到「機身水平時」剛好懸停的推力，不會幫你定高；機身一傾斜就要自己補油門。</div>
+      <div class="slider"><label>Thrust ratio</label><input type="range" id="twr" min="2" max="8" step="0.1"><span class="val mono" id="twrV"></span></div>
+      <div class="slider"><label>Camera uptilt</label><input type="range" id="uptilt" min="0" max="45" step="5"><span class="val mono" id="uptiltV"></span></div>
+      <label class="check"><input type="checkbox" id="centerHover"> Centred throttle = hover thrust (recommended for RC-N remotes)</label>
+      <div class="note">This only maps stick centre to the thrust that hovers when the aircraft is level. It does not hold altitude: add throttle yourself whenever you tilt.</div>
     </details>
   </section>
 
   <section class="tab" data-tab="view">
     <div class="group">
-      <div class="glabel">視角 <kbd>V</kbd></div>
+      <div class="glabel">View <kbd>V</kbd></div>
       <div class="seg wide" id="viewSeg">
-        <button data-v="fpv">第一人稱</button>
-        <button data-v="chase">跟隨</button>
-        <button data-v="ground">地面目視</button>
+        <button data-v="fpv">First person</button>
+        <button data-v="chase">Follow</button>
+        <button data-v="ground">From ground</button>
       </div>
       <div id="groundOptions" hidden>
-        <div class="slider"><label for="groundFov">地面視野</label><input type="range" id="groundFov" min="16" max="90" step="2"><span id="groundFovV" class="val mono"></span></div>
-        <label class="check"><input type="checkbox" id="groundTrack"> 原地轉頭跟看飛機</label>
-        <div class="note">站在起飛點後方 5 m，眼高 1.65 m。滾輪縮放，取消跟看可鎖定正前方。</div>
+        <div class="slider"><label for="groundFov">Ground FOV</label><input type="range" id="groundFov" min="16" max="90" step="2"><span id="groundFovV" class="val mono"></span></div>
+        <label class="check"><input type="checkbox" id="groundTrack"> Turn head to track the drone</label>
+        <div class="note">You stand 5 m behind the takeoff point, eye height 1.65 m. Scroll to zoom; turn tracking off to look straight ahead.</div>
       </div>
-      <details class="help"><summary>怎麼看機身方向</summary>
-        <div class="note">跟隨視角可按住滑鼠拖曳查看機身，放開回到機尾。前槳較寬，尾端有橘色雙翼。機背黑底白箭頭朝前，機腹有黃色叉號。以機頭為準，左紅單條、右綠雙條。</div>
+      <details class="help"><summary>How to tell which way it faces</summary>
+        <div class="note">In Follow view, hold and drag the mouse to look around the drone; release to return behind it. The front props are set wider and the tail has two orange fins. The white arrow on its black back points forward, and the belly has a yellow cross. Seen from the nose direction: one red stripe on the left, two green on the right.</div>
       </details>
     </div>
     <div class="group">
-      <div class="glabel">畫質</div>
+      <div class="glabel">Graphics quality</div>
       <div class="seg wide" id="qualitySeg">
-        <button data-v="auto">流暢</button>
-        <button data-v="low">低</button>
-        <button data-v="mid">中</button>
-        <button data-v="high">高</button>
+        <button data-v="auto">Smooth</button>
+        <button data-v="low">Low</button>
+        <button data-v="mid">Medium</button>
+        <button data-v="high">High</button>
       </div>
-      <div class="note">目前：<span id="qualityNow"></span>。「流暢」以順暢為優先，電腦吃力時會自動降低解析度。「高」畫面最好，但較慢的電腦可能會卡。</div>
+      <div class="note">Current: <span id="qualityNow"></span>. “Smooth” puts frame rate first and lowers the resolution if your computer struggles. “High” looks best but may stutter on slower computers.</div>
     </div>
     <div class="group">
-      <div class="glabel">畫面上顯示</div>
+      <div class="glabel">Show on screen</div>
       <div class="toggles">
-        <label class="check"><input type="checkbox" id="showHud"> 儀表 HUD <kbd>H</kbd></label>
-        <label class="check"><input type="checkbox" id="showMap"> 小地圖</label>
-        <label class="check"><input type="checkbox" id="showSticks"> 搖桿動態</label>
-        <label class="check"><input type="checkbox" id="showTrail"> 飛行軌跡 <kbd>T</kbd></label>
+        <label class="check"><input type="checkbox" id="showHud"> Flight data (HUD) <kbd>H</kbd></label>
+        <label class="check"><input type="checkbox" id="showMap"> Minimap</label>
+        <label class="check"><input type="checkbox" id="showSticks"> Stick positions</label>
+        <label class="check"><input type="checkbox" id="showTrail"> Flight trail <kbd>T</kbd></label>
       </div>
     </div>
     <div class="group">
-      <div class="glabel">視野角</div>
+      <div class="glabel">Field of view</div>
       <div class="slider"><input type="range" id="fov" min="35" max="150" step="1"><span class="val mono" id="fovV"></span></div>
     </div>
-    <details class="group fold"><summary>資料來源</summary>
-      <div class="note">賽道中心線：f1-circuits（MIT，© Tomislav Bacinger）。地形高度：NASA SRTM（AWS Terrain Tiles）。校園的建築輪廓、道路、水池與樹木位置：© OpenStreetMap 貢獻者（ODbL）。材質與天空：Poly Haven（CC0）。看台、建築外觀、樹木與城市為自行設計，非官方產品。</div>
+    <details class="group fold"><summary>Data sources</summary>
+      <div class="note">Circuit centre line: f1-circuits (MIT, © Tomislav Bacinger). Terrain heights: NASA SRTM (AWS Terrain Tiles). Campus building outlines, roads, ponds and tree positions: © OpenStreetMap contributors (ODbL). Materials and sky: Poly Haven (CC0). Grandstands, building fronts, trees and the city are original designs. Not an official product.</div>
     </details>
   </section>
 
   <section class="tab" data-tab="remote">
     <div class="group">
       <div class="row btnrow">
-        <button id="rcConnect" class="primary">連接 RC-N3</button>
-        <button id="rcDisconnect">中斷</button>
-        <button id="rcCenter">校準中心</button>
+        <button id="rcConnect" class="primary">Connect remote</button>
+        <button id="rcDisconnect">Disconnect</button>
+        <button id="rcCenter">Centre sticks</button>
       </div>
       <div id="rcmsg"></div>
       <div id="rcraw" class="mono"></div>
-      <details class="help"><summary>連線步驟</summary>
-        <div class="note">遙控器底部 USB-C 接電腦、開機、不要連飛機。清單裡選「C5」；沒反應就中斷後改選另一個。未儲存行程時會自動校準中心（請放開搖桿）。</div>
+      <details class="help"><summary>How to connect</summary>
+        <div class="note">For the RC-N1, RC-N2 or RC-N3: connect the remote’s bottom USB-C port to the computer and switch it on, without linking it to a drone. Pick the DJI port in the list (“C5” on Mac, “USB Serial Device” on Windows). If nothing responds, disconnect and pick the other one. Unless you have saved a full calibration, the centre is calibrated automatically, so let go of the sticks.</div>
       </details>
     </div>
     <div class="group">
-      <div class="glabel">搖桿模式</div>
+      <div class="glabel">Stick mode</div>
       <div class="seg wide" id="stickModeSeg">
-        <button data-v="2">美國手 Mode 2</button>
-        <button data-v="1">日本手 Mode 1</button>
+        <button data-v="2">Mode 2 (standard)</button>
+        <button data-v="1">Mode 1</button>
       </div>
-      <div class="slider"><label>死區</label><input type="range" id="deadzone" min="0" max="0.1" step="0.005"><span class="val mono" id="deadzoneV"></span></div>
-      <div class="glabel sub">反向</div>
+      <div class="slider"><label>Deadzone</label><input type="range" id="deadzone" min="0" max="0.1" step="0.005"><span class="val mono" id="deadzoneV"></span></div>
+      <div class="glabel sub">Invert</div>
       <div class="toggles four">
-        <label class="check"><input type="checkbox" data-inv="throttle"> 油門</label>
-        <label class="check"><input type="checkbox" data-inv="yaw"> 轉向</label>
-        <label class="check"><input type="checkbox" data-inv="pitch"> 前後</label>
-        <label class="check"><input type="checkbox" data-inv="roll"> 左右</label>
+        <label class="check"><input type="checkbox" data-inv="throttle"> Throttle</label>
+        <label class="check"><input type="checkbox" data-inv="yaw"> Yaw</label>
+        <label class="check"><input type="checkbox" data-inv="pitch"> Pitch</label>
+        <label class="check"><input type="checkbox" data-inv="roll"> Roll</label>
       </div>
     </div>
     <details id="buttonPanel" class="group fold"></details>
@@ -403,25 +403,25 @@
 
   <section class="tab" data-tab="more">
     <div class="group">
-      <label class="check"><input type="checkbox" id="sound"> 馬達聲音</label>
+      <label class="check"><input type="checkbox" id="sound"> Motor sound</label>
     </div>
     <details id="lab" class="group fold"></details>
-    <details class="group fold"><summary>快捷鍵</summary>
+    <details class="group fold"><summary>Keyboard shortcuts</summary>
       <div class="keys">
-        <kbd>空白</kbd> 啟動／降落／停槳<br><kbd>P</kbd> 暫停　<kbd>R</kbd> 回起點重來　<kbd>Backspace</kbd> 回到 5 秒前<br>
-        <kbd>V</kbd> 切換視角　<kbd>T</kbd> 軌跡　<kbd>H</kbd> HUD　<kbd>F</kbd> 全螢幕<br>
-        <kbd>G</kbd> 雲台回正／俯拍　<kbd>1</kbd>–<kbd>5</kbd> C/N/S/A/M　<kbd>Tab</kbd> 開關設定<br>
-        鍵盤飛行：<kbd>W</kbd><kbd>S</kbd> 升降　<kbd>A</kbd><kbd>D</kbd> 轉向　方向鍵 前後左右　<kbd>Q</kbd><kbd>E</kbd> 雲台
+        <kbd>Space</kbd> start / land / stop motors<br><kbd>P</kbd> pause · <kbd>R</kbd> restart from the beginning · <kbd>Backspace</kbd> go back 5 seconds<br>
+        <kbd>V</kbd> change view · <kbd>T</kbd> trail · <kbd>H</kbd> HUD · <kbd>F</kbd> full screen<br>
+        <kbd>G</kbd> camera level / straight down · <kbd>1</kbd>–<kbd>5</kbd> C/N/S/A/M · <kbd>Tab</kbd> open / close settings<br>
+        Keyboard flying: <kbd>W</kbd><kbd>S</kbd> up / down · <kbd>A</kbd><kbd>D</kbd> turn · arrow keys fly forward / back / left / right · <kbd>Q</kbd><kbd>E</kbd> camera tilt
       </div>
     </details>
-    <div class="group"><button id="resetBest" class="danger">清除所有最佳成績</button></div>
-    <div class="note">打開設定時遊戲會暫停。</div>
+    <div class="group"><button id="resetBest" class="danger">Clear all best scores</button></div>
+    <div class="note">The game pauses while settings are open.</div>
   </section>
 </div>
 
 <div id="startup" role="status" style="position:fixed;inset:0;z-index:20;background:#0d1b29;display:grid;place-content:center;text-align:center">
-  <p>正在載入飛行場景…</p>
-  <button hidden onclick="location.reload()">重新載入</button>
+  <p>Loading the flight scene…</p>
+  <button hidden onclick="location.reload()">Reload</button>
 </div>
 <script>
   // Use one revision across the local module graph, including nested imports.
@@ -437,7 +437,7 @@
   const startup = document.getElementById('startup');
   import('./js/main.js').then(() => startup.remove()).catch(error => {
     console.error(error);
-    startup.querySelector('p').textContent = '飛行場景載入失敗 · ' + error.message;
+    startup.querySelector('p').textContent = 'The flight scene failed to load · ' + error.message;
     startup.querySelector('button').hidden = false;
   });
 </script>

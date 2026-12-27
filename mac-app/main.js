@@ -1,4 +1,4 @@
-// Neo FPV 練習場 — Mac app shell.
+// Neo FPV Practice Field — Mac app shell.
 // Serves the simulator from inside the app bundle on a private neo://
 // scheme (ES modules do not load from file://) and lets the page use Web
 // Serial for the DJI RC-N3.
@@ -41,8 +41,8 @@ function candidates(ports) {
 // The RC-N3 shows up as two ports and only one of them sends stick data.
 // The app connects by itself: it tries the port that worked last time, and
 // if no stick data arrives it switches to the other one. It also reconnects
-// after the cable is unplugged and plugged back in. Pressing 中斷 stops this
-// until 連接 RC-N3 is pressed again.
+// after the cable is unplugged and plugged back in. Pressing Disconnect stops this
+// until Connect remote is pressed again.
 const prefsFile = () => path.join(app.getPath('userData'), 'remote.json');
 let prefs = {};
 const auto = { pending: false, attempt: 0, waited: 0, tried: null, busyUntil: 0 };
@@ -117,14 +117,14 @@ async function autoConnectTick(win) {
   wc.executeJavaScript(`document.getElementById('rcConnect').click()`, true).catch(() => {});
 }
 
-// 連接 RC-N3 pressed by the user: let them pick which of the remote's ports
+// Connect remote pressed by the user: let them pick which of the remote's ports
 async function pickPort(win, ports) {
   const list = candidates(ports);
   if (!list.length) {
     await dialog.showMessageBox(win, {
       type: 'warning',
-      message: '找不到 DJI 遙控器',
-      detail: '請用 USB-C 線接上 RC-N3（遙控器底部的孔），開機後再按一次「連接 RC-N3」。',
+      message: 'No DJI remote found',
+      detail: 'Connect the remote with a USB-C cable (the port at the bottom), switch it on and press “Connect remote” again.',
     });
     return '';
   }
@@ -132,12 +132,12 @@ async function pickPort(win, ports) {
     auto.tried = list[0].portName;
     return list[0].portId;
   }
-  const labels = list.map((p) => `${p.displayName || 'DJI'}（${p.portName}）`);
+  const labels = list.map((p) => `${p.displayName || 'DJI'} (${p.portName})`);
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
-    message: '選擇遙控器連接埠',
-    detail: 'RC-N3 會出現兩個連接埠。先選第一個；如果搖桿沒有反應，按「中斷」後再連一次，改選另一個。',
-    buttons: [...labels, '取消'],
+    message: 'Choose the remote’s port',
+    detail: 'The remote shows up as two ports. Try the first one; if the sticks do not respond, press “Disconnect”, connect again and pick the other.',
+    buttons: [...labels, 'Cancel'],
     cancelId: labels.length,
     defaultId: 0,
   });
@@ -153,7 +153,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#000000',
-    title: 'Neo FPV 練習場',
+    title: 'Neo FPV Practice Field',
     webPreferences: {
       autoplayPolicy: 'no-user-gesture-required', // motor sound without clicking first
       backgroundThrottling: true,
@@ -162,7 +162,7 @@ function createWindow() {
   });
   win.loadURL('neo://app/index.html');
 
-  // remember when the user presses 中斷 / 連接 themselves
+  // remember when the user presses Disconnect / Connect themselves
   win.webContents.on('did-finish-load', () => {
     win.webContents
       .executeJavaScript(

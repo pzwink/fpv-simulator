@@ -9,9 +9,9 @@ const read = () => {
   }
 };
 export const PLACES = [
-  { id: 'field', name: '訓練場', sub: '山谷' },
-  { id: 'f1', name: 'F1 賽車場', sub: 'Interlagos 1:1' },
-  { id: 'ntu', name: '台大校園', sub: '實際地圖 1:1' },
+  { id: 'field', name: 'Training field', sub: 'Valley' },
+  { id: 'f1', name: 'F1 circuit', sub: 'Interlagos 1:1' },
+  { id: 'ntu', name: 'NTU campus', sub: 'Real map 1:1' },
 ];
 export const PLACE = PLACES.find((p) => p.id === read())?.id ?? 'field';
 export const F1 = PLACE === 'f1';
