@@ -1,5 +1,7 @@
 // The cars of the neighbourhood: a show of famous ones on the school's car
-// park, more of them hidden along the streets, everyday cars in between.
+// park, more of them hidden along the streets, dozens of real everyday models
+// in between. The simple versions are built at once, the fine ones by workers
+// while the page goes on.
 // Paint, chrome and glass mirror their surroundings live: near a car, the
 // scene around it (sky, trees, houses, the other cars, the drone) is drawn
 // into a small panorama, one side per frame, and every pixel of the car looks
@@ -7,10 +9,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { Scatter } from './kit.js';
 import { LOOK, buildCar } from './autos.js';
-import { EVERYDAY, FAMOUS } from './garage.js';
+import { FAMOUS } from './garage.js';
+import { STREET } from './streetcars.js';
 import { GLSL_SKY, skyUniforms } from './landscape.js';
 import { groundAt } from './place.js';
 
+export const CARS = { ...FAMOUS, ...STREET };
 export const nameOf = (c) => `${c.year} ${c.make} ${c.model}`;
 
 const mirror = { uProbe: { value: null }, uProbeAt: { value: new THREE.Vector3() }, uProbeOn: { value: 0 } };
@@ -127,6 +131,88 @@ class Panorama {
   }
 }
 
+// ---------- shapes ----------
+const dress = (g, a) => {
+  g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
+  for (const k of ['normal', 'tone', 'look']) g.setAttribute(k, new THREE.BufferAttribute(a[k], a[k].length / (a.position.length / 3), true));
+  g.setIndex(new THREE.BufferAttribute(a.index, 1));
+  return g;
+};
+const WORK = `onmessage = async ({ data: { urls, key, fine } }) => {
+  const [{ buildCar }, { FAMOUS }, { STREET }] = await Promise.all(urls.map((u) => import(u)));
+  const a = buildCar(FAMOUS[key] ?? STREET[key], fine);
+  postMessage({ key, fine, a }, [...new Set(Object.values(a).map((v) => v.buffer))]);
+};`;
+// hands every [key, fine] of the list to got(key, fine, arrays), a few at a time
+export async function buildLater(list, got) {
+  const todo = [...list];
+  try {
+    // the worker knows nothing of the page's versioned addresses: tell it
+    const urls = {};
+    const blob = (text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+    for (const name of ['autos', 'garage', 'streetcars']) {
+      const answer = await fetch(import.meta.resolve(`./${name}.js`));
+      if (!answer.ok) throw new Error(name);
+      urls[name] = blob((await answer.text()).replace(/from '\.\/(\w+)\.js'/g, (_, n) => `from '${urls[n]}'`));
+    }
+    const work = blob(WORK);
+    await Promise.all(
+      [0, 1].map(
+        () =>
+          new Promise((done, fail) => {
+            const w = new Worker(work, { type: 'module' });
+            let now = null;
+            const next = () => {
+              now = todo.shift();
+              if (now) w.postMessage({ urls: Object.values(urls), key: now[0], fine: now[1] });
+              else {
+                w.terminate();
+                done();
+              }
+            };
+            w.onmessage = ({ data }) => {
+              got(data.key, data.fine, data.a);
+              next();
+            };
+            w.onerror = (e) => {
+              if (now) todo.unshift(now);
+              w.terminate();
+              fail(e);
+            };
+            next();
+          }),
+      ),
+    );
+    for (const u of [work, ...Object.values(urls)]) URL.revokeObjectURL(u);
+  } catch {
+    // no workers here: one car now and then
+    const step = () => {
+      const now = todo.shift();
+      if (!now) return;
+      got(...now, buildCar(CARS[now[0]], now[1]));
+      setTimeout(step, 60);
+    };
+    step();
+  }
+}
+// where the cabin rises above a height, along the car
+export const above = (roof, y) => {
+  const cut = (list) => {
+    const i = list.findIndex((p) => p[1] >= y);
+    if (i < 1) return list[Math.max(i, 0)][0];
+    const [a, b] = [list[i - 1], list[i]];
+    return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+  };
+  return [cut(roof), cut([...roof].reverse())];
+};
+// which everyday car stands where: a pack of cards, dealt again and again
+export function dealer(tall, chance) {
+  const pack = Object.keys(STREET).filter((k) => !STREET[k].tall === !tall).flatMap((k) => Array(STREET[k].many).fill(k));
+  const order = pack.map((k, i) => [chance(i * 7.3 + 1, tall ? 91 : 47, 5), k]).sort((a, b) => a[0] - b[0]);
+  let n = 0;
+  return () => order[n++ % order.length][1];
+}
+
 // the school's car park: corners, and how the show stands on it
 const LOT = [[-55, 134.2], [-37.9, 135.4], [-40.5, 175.3], [-57.7, 174.2]];
 const mid = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -145,14 +231,16 @@ export function showPlaces() {
 }
 export const onShow = (x, z, m = 1.5) => x > -58 - m && x < -37.5 + m && z > 134 - m && z < 175.5 + m;
 
+const [up, lean, tip, slope] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Matrix4()];
 export class Showroom {
   // spots: [x, z, degrees, height in decimetres] of parked cars; chance: fixed random numbers
   constructor(spots, chance, solid) {
-    const cars = { ...FAMOUS, ...EVERYDAY };
+    const cars = CARS;
+    const deal = [dealer(false, chance), dealer(true, chance)];
     const paint = carMaterial();
     this.list = showPlaces();
     const names = Object.keys(FAMOUS);
-    const everyday = ['#c9cbc9', '#e2e2de', '#8d9296', '#6f7579', '#1a1c1f', '#24272b', '#3c4247', '#6b1417', '#1c3050', '#24508a', '#4b5a48', '#a08c6c'];
+    const plain = ['#c9cbc9', '#e2e2de', '#8d9296', '#6f7579', '#1a1c1f', '#24272b', '#3c4247'];
     let n = 0;
     for (const [x10, z10, deg, h10] of spots) {
       const [x, z] = [x10 / 10, z10 / 10];
@@ -164,13 +252,30 @@ export class Showroom {
         const key = names[(n++ * 7) % names.length];
         const colors = FAMOUS[key].paint;
         this.list.push({ key, x, z, turn, color: colors[Math.floor(chance(x, z, 8) * colors.length)] });
-      } else this.list.push({ key: tall ? (chance(x, z, 9) < 0.3 ? 'p' : 'h') : 's', x, z, turn, color: everyday[Math.floor(chance(x, z, 2) * everyday.length)] });
+      } else {
+        const key = deal[+tall]();
+        const colors = STREET[key].bare || chance(x, z, 9) > 0.3 ? STREET[key].paint : plain;
+        this.list.push({ key, x, z, turn, color: colors[Math.floor(chance(x, z, 2) * colors.length)] });
+      }
     }
     const built = new Map();
     const shape = (k, fine) => {
       const id = k + fine;
-      if (!built.has(id)) built.set(id, buildCar(cars[k], fine));
-      return built.get(id);
+      // until the fine one is there, the simple one stands in
+      if (!built.has(id)) built.set(id, dress(new THREE.BufferGeometry(), fine ? shape(k, 0).userData.a : buildCar(cars[k], 0)));
+      const g = built.get(id);
+      if (!fine) g.userData.a ??= { position: g.attributes.position.array, normal: g.attributes.normal.array, tone: g.attributes.tone.array, look: g.attributes.look.array, index: g.index.array };
+      return g;
+    };
+    const parked = new Set(this.list.map((q) => q.key));
+    this.waiting = parked.size * 2;
+    this.finish = () => {
+      this.finish = null;
+      const keys = [...parked];
+      buildLater([2, 1].flatMap((fine) => keys.map((k) => [k, fine])), (k, fine, a) => {
+        dress(shape(k, fine), a);
+        this.waiting--;
+      });
     };
     this.shape = shape;
     this.crowd = new Scatter(Object.keys(cars), [
@@ -183,18 +288,23 @@ export class Showroom {
       q.car = c;
       q.y = groundAt(q.x, q.z);
       this.crowd.add(q.key, q.x, 0, q.z, 1, 1, 1, q.turn, q.color);
+      // the wheels follow the slope of the street
+      const e = 1.4;
+      lean.set((groundAt(q.x - e, q.z) - groundAt(q.x + e, q.z)) / (2 * e), 1, (groundAt(q.x, q.z - e) - groundAt(q.x, q.z + e)) / (2 * e)).normalize();
+      const { m } = this.crowd.items.at(-1);
+      m.premultiply(slope.makeTranslation(-q.x, -q.y, -q.z)).premultiply(slope.makeRotationFromQuaternion(tip.setFromUnitVectors(up, lean))).premultiply(slope.makeTranslation(q.x, q.y, q.z));
       const [co, si] = [Math.cos(q.turn), Math.sin(q.turn)];
       const at = (u, v) => [q.x + co * u + si * v, q.z - si * u + co * v];
       const [l, w] = [c.L / 2, c.W / 2];
       solid([at(-l, -w), at(l, -w), at(l, w), at(-l, w)], q.y, q.y + c.H * 0.72);
-      const [f, b] = [l - c.cabin.roof[1][0], l - c.cabin.roof.at(-2)[0]];
+      const [f, b] = above(c.cabin.roof, c.H * 0.86).map((s) => l - s);
       solid([at(b, -w * 0.7), at(f, -w * 0.7), at(f, w * 0.7), at(b, w * 0.7)], q.y, q.y + c.H);
     }
-    this.famous = this.list.filter((q) => q.car.year);
+    this.famous = this.list.filter((q) => FAMOUS[q.key]);
     this.tick = 0;
     this.found = new Set();
     try {
-      for (const k of JSON.parse(localStorage.getItem('neoSimCars') || '[]')) if (FAMOUS[k]) this.found.add(k);
+      for (const k of JSON.parse(localStorage.getItem('neoSimCars') || '[]')) if (CARS[k]) this.found.add(k);
     } catch {}
   }
   nearest(list, p, reach) {
@@ -206,14 +316,18 @@ export class Showroom {
     }
     return best;
   }
-  // the famous car a drone looks at: one in front counts before one beside it
-  faced(p, yaw, reach = 10) {
+  // the car a drone looks at: one in front counts before one beside it;
+  // everyday cars only from close by and not in passing
+  faced(p, yaw, slow = true, reach = 10) {
     let best = null;
     let least = reach;
-    for (const q of this.famous) {
+    for (const q of this.list) {
+      if (Math.abs(q.x - p.x) > reach || Math.abs(q.z - p.z) > reach) continue;
+      const plain = !FAMOUS[q.key];
+      if (plain && !slow) continue;
       const [x, y, z] = [q.x - p.x, q.y + 0.6 - p.y, q.z - p.z];
       const d = Math.hypot(x, y, z);
-      if (d > reach) continue;
+      if (d > (plain ? 7 : reach)) continue;
       const flat = Math.hypot(x, z) || 1;
       const off = flat < 1.5 ? 0 : 1 + (x * Math.sin(yaw) + z * Math.cos(yaw)) / flat; // 0 straight ahead, 2 behind
       const score = d * (1 + off * 2.5) - (q === this.shown ? 0.4 : 0);
@@ -224,6 +338,7 @@ export class Showroom {
   // before the picture is drawn: keep the mirror images fresh, name the car
   update(dt, drone, cam, renderer, scene, { level = 'high', card = true } = {}) {
     this.tick++;
+    this.finish?.();
     const q = level === 'low' ? null : this.nearest(this.list, cam.position, 32);
     const on = mirror.uProbeOn;
     if (q) {
@@ -241,7 +356,7 @@ export class Showroom {
     const want = q && this.fresh ? 1 : 0;
     on.value += (want - on.value) * Math.min(1, dt * 4);
     if (!mirror.uProbe.value) on.value = 0;
-    this.label(card ? this.faced(drone.pos, drone.yaw) : null);
+    this.label(card ? this.faced(drone.pos, drone.yaw, !(Math.hypot(drone.vel?.x ?? 0, drone.vel?.y ?? 0, drone.vel?.z ?? 0) > 6)) : null);
   }
   label(q) {
     if (q === this.shown) return;
@@ -260,8 +375,8 @@ export class Showroom {
     try {
       localStorage.setItem('neoSimCars', JSON.stringify([...this.found]));
     } catch {}
-    const all = Object.keys(FAMOUS).length;
-    this.card.innerHTML = `<div style="color:#6ff0d0;font-weight:700;letter-spacing:.06em">${c.year}</div><div style="font-size:22px;font-weight:700;line-height:1.2">${c.make} ${c.model}</div><div style="opacity:.85">${c.facts.join(' · ')} · ${c.from}</div><div style="opacity:.6;font-size:12px;margin-top:2px">${this.found.size === all ? `All ${all} famous cars spotted!` : `Spotted ${this.found.size} of ${all} famous cars`}</div>`;
+    const all = Object.keys(CARS).length;
+    this.card.innerHTML = `<div style="color:#6ff0d0;font-weight:700;letter-spacing:.06em">${c.year}</div><div style="font-size:22px;font-weight:700;line-height:1.2">${c.make} ${c.model}</div><div style="opacity:.85">${c.facts.join(' · ')} · ${c.from}</div><div style="opacity:.6;font-size:12px;margin-top:2px">${this.found.size === all ? `All ${all} cars spotted!` : `Spotted ${this.found.size} of ${all} cars`}</div>`;
   }
 }
 export { LOOK };

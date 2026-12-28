@@ -6,8 +6,8 @@ import { Beast } from '../js/dragon.js';
 import { Runner } from '../js/kid.js';
 import { Cavern, DOOR, STREET, floorAt, roofAt as rockAt, touch } from '../js/cavern.js';
 import { buildCar } from '../js/autos.js';
-import { EVERYDAY, FAMOUS } from '../js/garage.js';
-import { Showroom, onShow, showPlaces } from '../js/showroom.js';
+import { FAMOUS } from '../js/garage.js';
+import { CARS, Showroom, above, dealer, onShow, showPlaces } from '../js/showroom.js';
 import { JUMPERS, SPOT, jump } from '../js/trampoline.js';
 import { DEEP, REACH, WATER, gap, inward, pass } from '../js/wonder.js';
 import { roofAt, wing } from '../js/neighborhood.js';
@@ -99,7 +99,7 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
 test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
   const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
   const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
-  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse', 'autos', 'garage', 'showroom', 'trampoline', 'wonder'])
+  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse', 'autos', 'garage', 'showroom', 'streetcars', 'trampoline', 'wonder'])
     for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
 });
 
@@ -194,18 +194,39 @@ test('the cavern has room between floor and roof', () => {
 });
 
 test('every car has its true size, stands on its wheels and closes its body', () => {
-  for (const [key, c] of Object.entries({ ...FAMOUS, ...EVERYDAY })) {
+  for (const [key, c] of Object.entries(CARS)) {
     const g = buildCar(c, 1);
-    g.computeBoundingBox();
-    const { min, max } = g.boundingBox;
-    assert.ok(Math.abs(max.x - min.x - c.L) < 0.2, `${key} is ${max.x - min.x} m long`);
+    const { min, max } = new THREE.Box3().setFromArray(g.position);
+    assert.ok(Math.abs(max.x - min.x - (c.long ?? c.L)) < 0.2, `${key} is ${max.x - min.x} m long`);
     assert.ok(max.z - min.z > c.W - 0.12 && max.z - min.z < c.W + 0.45, `${key} is ${max.z - min.z} m wide`);
     assert.ok(max.y > c.H - 0.05 && max.y < c.H + 0.2, `${key} is ${max.y} m tall`);
     assert.ok(Math.abs(min.y) < 0.03, `${key} stands at ${min.y}`);
-    const n = g.attributes.normal;
-    for (let i = 0; i < n.count; i += 7) assert.ok(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.9, `${key} normal ${i}`);
-    if (c.year) assert.ok(c.make && c.model && c.facts.length === 3 && c.from, key);
+    const count = g.position.length / 3;
+    const step = g.normal.length / count;
+    for (let i = 0; i < count; i += 7) assert.ok(Math.hypot(g.normal[i * step], g.normal[i * step + 1], g.normal[i * step + 2]) > 0.9 * 127, `${key} normal ${i}`);
+    assert.ok(g.index.every((i) => i < count), `${key} index`);
+    assert.ok(c.year && c.paint.length && c.make && c.model && c.facts.length === 3 && c.from, key);
   }
+});
+
+test('every everyday model comes up in turn, tall ones on tall places', () => {
+  const chance = (x, z, n = 0) => Math.abs(Math.sin(x * 12.9 + z * 78.2 + n * 3.1) * 43758.5) % 1;
+  const seen = new Set();
+  for (const tall of [false, true]) {
+    const deal = dealer(tall, chance);
+    for (let i = 0; i < 90; i++) {
+      const key = deal();
+      seen.add(key);
+      assert.equal(!!CARS[key].tall, tall, key);
+    }
+  }
+  assert.equal(seen.size, Object.keys(CARS).length - Object.keys(FAMOUS).length);
+  assert.ok(seen.size > 30);
+});
+
+test('a cabin is solid where it stands high', () => {
+  const [a, b] = above([[1, 1], [2, 2], [3, 2], [5, 1]], 1.5);
+  assert.deepEqual([a, b], [1.5, 4]);
 });
 
 test('the famous cars stand apart on the car park, noses to the aisle', () => {
@@ -218,11 +239,12 @@ test('the famous cars stand apart on the car park, noses to the aisle', () => {
 });
 
 test('the card names the car a drone looks at, not one beside or behind it', () => {
-  const famous = [{ key: 'ahead', x: 0, y: 0, z: -6 }, { key: 'beside', x: 3, y: 0, z: 0.5 }, { key: 'behind', x: 0, y: 0, z: 3 }];
-  const faced = (yaw) => Showroom.prototype.faced.call({ famous, shown: null }, { x: 0, y: 1, z: 0 }, yaw)?.key;
+  const list = [{ key: 'ahead', x: 0, y: 0, z: -6 }, { key: 'beside', x: 3, y: 0, z: 0.5 }, { key: 'behind', x: 0, y: 0, z: 3 }];
+  const faced = (yaw, slow) => Showroom.prototype.faced.call({ list, shown: null }, { x: 0, y: 1, z: 0 }, yaw, slow)?.key;
   assert.equal(faced(0), 'ahead');
   assert.equal(faced(Math.PI), 'behind');
   assert.equal(faced(-Math.PI / 2), 'beside');
+  assert.equal(faced(0, false), undefined); // everyday cars stay unnamed in passing
 });
 
 test('the old gate lets a drone through to the street and keeps its flight going', () => {

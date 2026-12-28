@@ -353,7 +353,7 @@ export class NeighborhoodWorld extends CampusWorld {
           pos.set([x, groundAt(x, z) - sink, z], (j * n + i) * 3);
           if (!i || !j) continue;
           // the coarse ground stops just inside the edge of the fine one
-          if (sink && Math.max(Math.abs(x - step / 2 - mid[0]), Math.abs(z - step / 2 - mid[1])) < FIELD / 2 - step) continue;
+          if (sink && Math.max(Math.abs(x - step / 2 - mid[0]), Math.abs(z - step / 2 - mid[1])) < FIELD / 2 - step / 2) continue;
           const q = j * n + i;
           idx.push(q - n - 1, q - 1, q - n, q - n, q - 1, q);
         }

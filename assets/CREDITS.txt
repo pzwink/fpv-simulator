@@ -73,7 +73,7 @@ assets/neighborhood.json (Ohio Neighborhood)
   trampoline (js/trampoline.js) are made up, and so is the sea of stars behind
   an open front door (js/wonder.js): computed as it is shown, no picture included
 
-Cars (js/autos.js, js/garage.js, js/showroom.js)
+Cars (js/autos.js, js/garage.js, js/streetcars.js, js/showroom.js)
   Modelled by hand for this project from published dimensions; no model,
   photograph, badge or logo is included. Names of makers and cars belong to
   their owners and are used only to say which car is meant; none of the makers

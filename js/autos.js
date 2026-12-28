@@ -4,8 +4,8 @@
 //
 // Authoring axes, metres: s from the nose to the tail, y up, z to the side.
 // Everything is drawn for one side and mirrored. In the finished geometry the
-// nose points to +x and the wheels stand on y = 0.
-import * as THREE from '../vendor/three.module.js';
+// nose points to +x and the wheels stand on y = 0. Nothing is imported here, so
+// that a worker can build the cars while the page goes on (js/showroom.js).
 
 const { min, max, abs, hypot, sqrt, PI, cos, sin, round } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
@@ -38,7 +38,7 @@ export const LOOK = {
   disc: [0.25, 0.25, 0.26, 0.35, 0.9, 0, 0],
   lamp: [0.09, 0.095, 0.1, 0.05, 0, 0, 2],
   bulb: [0.95, 0.95, 0.9, 0.05, 0.6, 0, 2],
-  red: [0.5, 0.008, 0.01, 0.08, 0, 0, 3],
+  red: [0.3, 0.004, 0.006, 0.08, 0, 0, 3],
   amber: [0.75, 0.2, 0.01, 0.1, 0, 0, 0],
   redpaint: [0.55, 0.012, 0.012, 0.3, 0, 0, 0],
   yellow: [0.85, 0.5, 0.01, 0.3, 0, 0, 0],
@@ -100,15 +100,25 @@ const stroke = (p, w) => (x, y) => {
   }
   return sqrt(best) - w / 2;
 };
+// a circle, or with a higher power a square with ever tighter corners
+const round_ = (x, y, p) => (p ? (abs(x) ** p + abs(y) ** p) ** (1 / p) : hypot(x, y));
 const HEAD = { side: [0, 1], front: [2, 1], rear: [2, 1], top: [0, 2], roof: [0, 2], flank: [0, 1] };
+// "nose" and "stern" run round the corner of the car: [z + way back from the end, y]
+const seen = (c, L) => {
+  if (c.v === 'roof') return (v) => v.uv;
+  if (c.v === 'nose') return (v) => [v.p[2] + v.p[0], v.p[1]];
+  if (c.v === 'stern') return (v) => [v.p[2] + L - v.p[0], v.p[1]];
+  const [i, j] = HEAD[c.v];
+  return (v) => [v.p[i], v.p[j]];
+};
 // one cut: v view, m finish, p outline | c circle [a, b, r] | l line of width w; d depth
 function cutter(f) {
   const r = f.r ?? 0;
-  const shape = f.c ? (x, y) => hypot(x - f.c[0], (y - f.c[1]) / (f.c[3] ?? 1)) - f.c[2] : f.l ? stroke(f.l, f.w) : outline(f.p, r);
+  const shape = f.c ? (x, y) => round_(x - f.c[0], (y - f.c[1]) / (f.c[3] ?? 1), f.pow) - f.c[2] : f.l ? stroke(f.l, f.w) : outline(f.p, r);
   const pts = f.c ? [[f.c[0] - f.c[2], f.c[1] - f.c[2]], [f.c[0] + f.c[2], f.c[1] + f.c[2]]] : (f.p ?? f.l);
   const pad = f.c ? 0 : f.l ? f.w / 2 : r;
   const [xs, ys] = [pts.map((q) => q[0]), pts.map((q) => q[1])];
-  return { ...f, shape, ax: HEAD[f.v], box: [min(...xs) - pad, max(...xs) + pad, min(...ys) - pad, max(...ys) + pad] };
+  return { ...f, shape, box: [min(...xs) - pad, max(...xs) + pad, min(...ys) - pad, max(...ys) + pad] };
 }
 
 class Soup {
@@ -208,13 +218,49 @@ class Soup {
     const at = ([z, s, y, k = 1]) => shape.map(([a, b]) => [s + a * chord * k, y + b * thick + a * chord * k * tilt, z]);
     this.skin(m, line.map(at));
   }
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.nor), 4, true));
-    g.setAttribute('tone', new THREE.BufferAttribute(new Uint8Array(this.col), 4, true));
-    g.setAttribute('look', new THREE.BufferAttribute(new Uint8Array(this.look), 4, true));
-    return g;
+  // a wheel hung on the tail
+  spare(s, y, R, wide, m = 'alloy') {
+    const o = { alone: true };
+    this.rod('rubber', [s, y, 0], [s + wide * 0.86, y, 0], R, { sides: 32, ...o });
+    this.rod('rubber', [s + wide * 0.86, y, 0], [s + wide, y, 0], R, { sides: 32, r2: R * 0.9, ...o });
+    this.rod(m, [s + wide, y, 0], [s + wide + 0.012, y, 0], R * 0.66, { sides: 28, ...o });
+    for (let k = 0; k < 6; k++) this.rod('gap', [s + wide + 0.01, y + sin(k * 1.047) * R * 0.42, cos(k * 1.047) * R * 0.42], [s + wide + 0.016, y + sin(k * 1.047) * R * 0.42, cos(k * 1.047) * R * 0.42], R * 0.13, { sides: 8, ...o });
+  }
+  // equal corners are stored once
+  data() {
+    const n = this.pos.length / 3;
+    const size = 2 ** Math.ceil(Math.log2(n * 1.6 + 16));
+    const slots = new Int32Array(size).fill(-1);
+    const ints = this.pos.map((v) => round(v * 20000));
+    const index = new Uint32Array(n);
+    const keep = [];
+    const { nor, col, look } = this;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [i * 3, i * 4];
+      let h = (Math.imul(ints[a], 73856093) ^ Math.imul(ints[a + 1], 19349663) ^ Math.imul(ints[a + 2], 83492791) ^ Math.imul(nor[b] + nor[b + 1] * 257 + nor[b + 2] * 65537, 40503) ^ Math.imul(col[b] + look[b] * 256, 2654435)) >>> 0;
+      for (h %= size; ; h = (h + 1) % size) {
+        const j = slots[h];
+        if (j < 0) {
+          slots[h] = i;
+          index[i] = keep.length;
+          keep.push(i);
+          break;
+        }
+        const [c, d] = [j * 3, j * 4];
+        if (ints[a] === ints[c] && ints[a + 1] === ints[c + 1] && ints[a + 2] === ints[c + 2] && [0, 1, 2].every((k) => nor[b + k] === nor[d + k] && col[b + k] === col[d + k]) && [0, 1, 2, 3].every((k) => look[b + k] === look[d + k])) {
+          index[i] = index[j];
+          break;
+        }
+      }
+    }
+    const take = (Kind, list, k) => {
+      const out = new Kind(keep.length * k);
+      keep.forEach((i, j) => {
+        for (let q = 0; q < k; q++) out[j * k + q] = list[i * k + q];
+      });
+      return out;
+    };
+    return { position: take(Float32Array, this.pos, 3), normal: take(Int8Array, nor, 4), tone: take(Uint8Array, col, 4), look: take(Uint8Array, look, 4), index: keep.length < 65536 ? new Uint16Array(index) : index };
   }
 }
 
@@ -281,6 +327,7 @@ class Panel {
   // everything into the soup, cut by the features
   carve(soup, features, base, fine) {
     const cuts = features.map(cutter);
+    for (const c of cuts) c.at = seen(c, soup.car.L);
     const emit = (tri, m, f) => {
       if (m === 'cut') return;
       if (f?.d) {
@@ -300,7 +347,8 @@ class Panel {
     const work = (tri, k, list, m, f, deep) => {
       if (k === list.length) return emit(tri, m, f);
       const c = list[k];
-      const at = (v) => (c.v === 'roof' ? v.uv : [v.p[c.ax[0]], v.p[c.ax[1]]]);
+      const { at } = c;
+      const grain = c.l ? min(fine, c.w * 0.9) : fine; // narrow strips need smaller pieces
       const level = c.level ?? 0;
       const d = tri.map((v) => c.shape(...at(v)) - level);
       const e = [0, 1, 2].map((i) => hypot(...sub(tri[i].p, tri[(i + 1) % 3].p)));
@@ -310,7 +358,7 @@ class Panel {
       const [A, B, C] = [tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]];
       const M = half(A, B, 0.5);
       const bend = () => max(abs(c.shape(...at(M)) - level - (d[i] + d[(i + 1) % 3]) / 2), ...[[B, C, 1, 2], [C, A, 2, 0]].map(([a, b, j, k]) => abs(c.shape(...at(half(a, b, 0.5))) - level - (d[(i + j) % 3] + d[(i + k) % 3]) / 2)));
-      if (deep < 12 && long > fine && min(...d.map(abs)) < long && bend() > fine * 0.045) {
+      if (deep < 12 && long > grain && min(...d.map(abs)) < long && (bend() > fine * 0.045 || (c.l && min(...d) < c.w && long > grain * 1.5))) {
         work([A, M, C], k, list, m, f, deep + 1);
         work([M, B, C], k, list, m, f, deep + 1);
         return;
@@ -340,7 +388,7 @@ class Panel {
       const tri = t.map((q) => vert(this.p[q], this.n[q], this.uv[q]));
       const list = cuts.filter((c) => {
         if (!facing(c.v, tri.map((v) => v.n), this.part[i], c.wrap)) return false;
-        const at = tri.map((v) => (c.v === 'roof' ? v.uv : [v.p[c.ax[0]], v.p[c.ax[1]]]));
+        const at = tri.map(c.at);
         const [x, y] = [at.map((q) => q[0]), at.map((q) => q[1])];
         if (c.from && max(...tri.map((v) => v.p[0])) < c.from) return false;
         if (c.far && min(...tri.map((v) => v.p[0])) > c.far) return false;
@@ -370,11 +418,13 @@ class Panel {
     });
   }
 }
-const INTO = { side: [2, -1], flank: [2, -1], front: [0, 1], rear: [0, -1], top: [1, -1], roof: [1, -1] };
+const INTO = { nose: [0, 1], stern: [0, -1], side: [2, -1], flank: [2, -1], front: [0, 1], rear: [0, -1], top: [1, -1], roof: [1, -1] };
 function facing(view, n, part, wrap = 0.14) {
   const mean = (k) => (n[0][k] + n[1][k] + n[2][k]) / 3;
   if (view === 'roof' || view === 'flank') return part === view;
   if (part === 'roof' || part === 'flank') return false;
+  if (view === 'nose') return mean(0) < 0.05 && mean(1) < 0.93;
+  if (view === 'stern') return mean(0) > -0.05 && mean(1) < 0.93;
   return view === 'side' ? mean(2) > wrap : view === 'top' ? mean(1) > wrap : view === 'front' ? mean(0) < -wrap : mean(0) > wrap;
 }
 
@@ -554,6 +604,8 @@ function wheel(soup, s, out, R, wide, rim, fine) {
     }
   };
   lathe('rubber', [[R * 0.93, inn], [R, inn + 0.03], [R, out - 0.03], [R * 0.965, out - 0.008], [(R + r) / 2, out], [r, out - 0.01]]);
+  // the side towards the middle of the car
+  for (let k = 0; k < N; k++) soup.tri('rubber', at(0, 0, inn + 0.02), at(R * 0.93, (k / N) * 2 * PI, inn), at(R * 0.93, ((k + 1) / N) * 2 * PI, inn), [0, 0, -1]);
   if (rim.band && fine) face(rim.band, r + (R - r) * 0.3, r + (R - r) * 0.55, out + 0.002);
   if (!fine) {
     face(rim.m, 0, r, out - 0.015);
@@ -612,7 +664,7 @@ function wheel(soup, s, out, R, wide, rim, fine) {
   face(rim.cap ?? rim.m, 0, hub * 0.7, z0 + (rim.nut ?? 0.012));
 }
 
-// fine: 2 close by, 1 some way off, 0 far
+// fine: 2 close by, 1 some way off, 0 far; returns plain arrays
 export function buildCar(c, fine = 2) {
   const step = [0.26, 0.09, 0.055][fine];
   const cell = [0.24, 0.055, 0.03][fine];
@@ -620,8 +672,10 @@ export function buildCar(c, fine = 2) {
   const body = bodyOf(c, step);
   const axles = [[c.axle, c.rf, c.archF ?? c.rf + 0.045, c.tf ?? 0.25, 0], [c.axle + c.wb, c.rr, c.archR ?? c.rr + 0.045, c.tr ?? 0.29, 1]];
   const keep = (f) => fine === 2 || (fine === 1 ? !f.small : f.big || f.m === 'glass' || (!f.small && !f.d));
-  const arches = axles.map(([s, r, a, , i]) => ({ v: 'side', m: 'cut', c: [s, r, a, i ? c.archY : undefined], wrap: c.open ? 0.3 : -0.9 }));
-  body.carve(soup, [...(c.cuts ?? []).filter((f) => f.v !== 'roof' && f.v !== 'flank' && keep(f)).map((f) => (f.v === 'rear' ? { from: c.L - 1.4, ...f } : f)), ...arches], 'paint', cell);
+  const arches = axles.map(([s, r, a, , i]) => ({ v: 'side', m: 'cut', c: [s, r, a, i ? c.archY : undefined], pow: c.archPow, wrap: c.open ? 0.3 : -0.9 }));
+  // plastic round the arches
+  const clad = c.clad ? axles.map(([s, r, a, , i]) => ({ v: 'side', m: c.cladM ?? 'matt', c: [s, r, a + c.clad, i ? c.archY : undefined], pow: c.archPow })) : [];
+  body.carve(soup, [...(c.cuts ?? []).filter((f) => f.v !== 'roof' && f.v !== 'flank' && keep(f)).map((f) => (f.v === 'rear' || f.v === 'stern' ? { from: c.L - 1.4, ...f } : f.v === 'nose' ? { far: 1.3, ...f } : f)), ...clad, ...arches], 'paint', cell);
   // inside of the arches
   for (const [s, r, a, , i] of axles) {
     const n = [10, 18, 36][fine];
@@ -629,7 +683,8 @@ export function buildCar(c, fine = 2) {
     let last = null;
     for (let j = 0; j <= n; j++) {
       const t = -0.35 + (j / n) * (PI + 0.7);
-      const [x, y] = [s + cos(t) * a, r + sin(t) * a * k];
+      const e = 2 / (c.archPow ?? 2);
+      const [x, y] = [s + Math.sign(cos(t)) * abs(cos(t)) ** e * a, r + Math.sign(sin(t)) * abs(sin(t)) ** e * a * k];
       const on = body.drop('side', x + (x > s ? 0.004 : -0.004), y + 0.006);
       const z = on ? on[0][2] : (last?.[1][2] ?? null);
       if (z === null) continue;
@@ -656,5 +711,5 @@ export function buildCar(c, fine = 2) {
     wheel(soup, s, z, r, t, i ? (c.rimR ?? c.rim) : c.rim, fine);
   }
   c.more?.(soup, { body, cab, fine });
-  return soup.geometry();
+  return soup.data();
 }
