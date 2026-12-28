@@ -1400,6 +1400,13 @@ function physicsStep(dt) {
   const wasLanding = drone.landing;
   if (!duo.on) world.race.step(dt); // the race cars run on sim time, so they stop when paused
   if (!drone.waitForCenter) drone.step(dt, sticks, world);
+  if (world.cavern?.leap(drone)) {
+    game.camYaw = drone.yaw;
+    video.reset();
+    trail.clear();
+    history.clear();
+    flash('Through the old gate…', 2200);
+  }
   const dist = away(drone.pos.x, drone.pos.z);
   if (!drone.crashed && (dist > MAX_R || drone.pos.y > MAX_ALT))
     drone.crash(dist > MAX_R ? 'Flew past the boundary' : 'Flew too high');
@@ -1744,7 +1751,9 @@ function frame(now) {
       (missing ? ' · out of view, zoom out or turn tracking on' : settings.groundTrack ? ' · tracking' : ' · fixed direction');
   }
   world.kid?.update(isPaused() ? 0 : dt, drone);
+  world.yard?.update(isPaused() ? 0 : dt, drone);
   world.cavern?.update(isPaused() ? 0 : dt, drone, cam, world, settings.sound);
+  world.autos?.update(dt, drone, cam, renderer, scene, { level: quality.level, card: settings.showHud });
   if (duo.on) duo.film(cam);
   view.style.cursor = settings.view === 'chase' ? (orbit.id === null ? 'grab' : 'grabbing') : '';
   world.update(dt, now / 1000, cam);

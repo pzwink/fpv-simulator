@@ -5,9 +5,11 @@
 // windows, doors and porch posts of the fronts were noted down by eye from public
 // photographs; the sides and the back are modelled freely, as in the 1920s.
 import * as THREE from '../vendor/three.module.js';
-import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, parked, toLine, within } from './campus.js';
+import { CampusWorld, NO_RACE, Shell, canvas, lambert, pairs, toLine, within } from './campus.js';
 import { known as painted, landmarks, pavement, replaced, taken } from './landmarks.js';
 import { Cavern, touch } from './cavern.js';
+import { Showroom } from './showroom.js';
+import { Trampoline } from './trampoline.js';
 import { Kid } from './kid.js';
 import { BOUNDS, FIELD, HOLE, groundAt, hood, standAt } from './place.js';
 import { shared, surface } from './surfaces.js';
@@ -184,6 +186,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this._buildHoverTarget();
     this.kid = new Kid(s);
     this.cavern = new Cavern(s);
+    this.yard = new Trampoline(this, s);
     this._updateScenery = addSky(s);
   }
 
@@ -200,6 +203,8 @@ export class NeighborhoodWorld extends CampusWorld {
   _touch(p, r, bulky = false) {
     const rock = this.cavern ? touch(p.x, p.y, p.z, r) : null;
     if (rock !== null) return rock;
+    const child = !bulky && this.yard?.hit(p, r);
+    if (child) return child;
     for (const q of this.cells.get(Math.floor(p.x / HASH) * 4096 + Math.floor(p.z / HASH)) ?? []) {
       if (q.wing) {
         const [u, v] = local(q.wing, p.x, p.z);
@@ -1286,21 +1291,8 @@ export class NeighborhoodWorld extends CampusWorld {
 
   // ---------- parked cars, where the scan found some ----------
   _cars() {
-    const body = new THREE.MeshLambertMaterial({ vertexColors: true });
-    body.userData.raw = true;
-    const kinds = { s: parked(body, body, false), h: parked(body, body, true) };
-    this.parked = new Scatter(['s', 'h'], [{ to: 60, parts: (k) => kinds[k] }, { to: 200, parts: (k) => kinds[k].map((p) => ({ ...p, shadow: false })) }]);
-    const paints = ['#c9cbc9', '#e2e2de', '#8d9296', '#8d9296', '#1f2225', '#1f2225', '#3c4247', '#6b1d1f', '#23344c', '#2c4a7a'].map((c) => new THREE.Color(c));
-    for (const [x10, z10, deg, h10] of hood.cars) {
-      const [x, z] = [x10 / 10, z10 / 10];
-      const a = ((deg + (chance(x, z) < 0.5 ? 180 : 0)) * Math.PI) / 180;
-      const tall = h10 > 15; // sports utility, van, pickup
-      const s = tall ? 1.1 : 1;
-      this.parked.add(tall ? 'h' : 's', x, 0, z, s * (tall ? 1.05 : 1), tall ? Math.min(1.3, h10 / 15) : 1, s, a, paints[Math.floor(chance(x, z, 2) * 10)]);
-      const at = (u, v) => [x + Math.cos(a) * u + Math.sin(a) * v, z - Math.sin(a) * u + Math.cos(a) * v];
-      const y = groundAt(x, z);
-      this.solidPoly([at(-2.2, -0.92), at(2.2, -0.92), at(2.2, 0.92), at(-2.2, 0.92)], [], y, y + (tall ? 1.8 : 1.45));
-    }
+    this.autos = new Showroom(hood.cars, chance, (p, y0, y1) => this.solidPoly(p, [], y0, y1));
+    this.parked = this.autos.crowd;
     this.nature.wild.push(this.parked);
   }
 

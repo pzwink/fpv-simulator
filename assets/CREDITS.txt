@@ -69,7 +69,14 @@ assets/neighborhood.json (Ohio Neighborhood)
   photograph is included and their signs are invented. The practice
   hall inside the school (js/hall.js), the inside of the church
   (js/nave.js), the kid on the field (js/kid.js), the hole in the lawn
-  with the cavern below (js/cavern.js) and its dragon (js/dragon.js) are made up
+  with the cavern below (js/cavern.js) and its dragon (js/dragon.js) and the
+  trampoline (js/trampoline.js) are made up
+
+Cars (js/autos.js, js/garage.js, js/showroom.js)
+  Modelled by hand for this project from published dimensions; no model,
+  photograph, badge or logo is included. Names of makers and cars belong to
+  their owners and are used only to say which car is meant; none of the makers
+  is connected with this project.
 
 DJI RC Motion 3 protocol and tilt maths (js/motion3.js), test data
   rc-motion-3-gamepad, https://github.com/MiloGrabie/rc-motion-3-gamepad

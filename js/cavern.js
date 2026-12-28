@@ -61,11 +61,16 @@ for (let i = 0; i < 260 && SPIKES.length < 120; i++) {
   SPIKES.push([x, z, up ? floorAt(x, z) - 0.5 : roofAt(x, z) + 0.8, len, r, up]);
 }
 
+// the shut gate at the far end lets a drone through after all, to a quiet street
+export const DOOR = { half: 3.4, top: FLOOR + 9.6, z: 112.2 };
+export const STREET = { x: -521.7, z: 700.0, yaw: -Math.PI / 2 - 0.038, up: 2.3 };
+const inDoor = (x, y, z, r = 0) => Math.abs(x) < DOOR.half - r && y < DOOR.top - r && y > FLOOR - 2 && z > 109 && z < 118;
 // is a ball at this place touching rock? null: above the ground, not our business
 export const touch = (px, y, pz, r) => {
   const [x, z] = [px - X0, pz - Z0];
   if (Math.abs(x) > WIDE + 12 || Math.abs(z - MID) > LONG + 12) return null;
   if (y > groundAt(px, pz) - 0.25) return null;
+  if (inDoor(x, y, z, r)) return false;
   const mid = Math.hypot(x, z);
   const roof = roofAt(x, z);
   if (y > roof - r) {
@@ -364,6 +369,20 @@ export class Cavern {
       line(...c(k), ...c(k + 1), 0.05);
     }
     for (const e of [-1, 1]) line(e * 3.1, FLOOR, e * 3.1, FLOOR + 6);
+    // a thin veil of light over the shut leaves: there is more to this door
+    const veil = new Heap();
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 20; j++) {
+      const P = (a, b) => [-3.3 + a * 0.55, FLOOR + b * 0.48, 112.5];
+      veil.face([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], [1, 1, 1]);
+    }
+    const shine = veil.mesh(skin(`
+      vec2 q = vP.xy - vec2(0., ${(FLOOR + 5).toFixed(1)});
+      float d = length(q * vec2(1., .72));
+      float rings = pow(.5 + .5 * sin(d * 5. - t * 2.6 + n3(vec3(q * .9, t * .4)) * 5.), 3.);
+      float f = smoothstep(3.7, .4, d) * (.12 + .5 * rings);
+      gl_FragColor = vec4(vec3(.25, 1.3, 2.2) * f, 1.);`));
+    Object.assign(shine.material, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.group.add(shine);
     // bowls of fire at the pillars
     const flames = new Heap();
     for (const [x, z] of BOWLS) {
@@ -426,6 +445,33 @@ export class Cavern {
     deep.at = under;
     this.group.visible = false;
     this.lights = null;
+  }
+  // through the gate: true once the drone hangs over the street
+  leap(drone) {
+    const [x, y, z] = [drone.pos.x - X0, drone.pos.y, drone.pos.z - Z0];
+    if (z < DOOR.z || !inDoor(x, y, z) || drone.crashed) return false;
+    drone.landing = false;
+    drone.trick = null;
+    // into the gate means towards the house; the way it leant stays the same
+    const by = STREET.yaw - Math.PI;
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), by);
+    drone.quat.premultiply(turn);
+    drone.vel.applyQuaternion(turn);
+    drone.vel.y = Math.max(-0.5, Math.min(1, drone.vel.y));
+    const flat = Math.hypot(drone.vel.x, drone.vel.z);
+    if (flat > 5) drone.vel.multiplyScalar(5 / flat);
+    drone.yaw += by;
+    drone.pos.set(STREET.x, groundAt(STREET.x, STREET.z) + STREET.up, STREET.z);
+    drone.prevPos.copy(drone.pos);
+    Object.assign(drone.motion, { hold: false, x: drone.pos.x, z: drone.pos.z });
+    drone.onGround = false;
+    // a flash of blue light, fading
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,#fff,#9fe8ff 45%,#1577c9);opacity:1;transition:opacity 1.1s ease-out';
+    document.body.append(d);
+    setTimeout(() => (d.style.opacity = 0), 60);
+    setTimeout(() => d.remove(), 1400);
+    return true;
   }
   update(dt, drone, cam, scene, loud) {
     const p = cam.position;

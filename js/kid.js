@@ -132,9 +132,9 @@ export class Runner {
 }
 
 // ---------- the figure ----------
-const MAT = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export const MAT = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 // several shapes of one colour each, as one: [shape, colour, x, y, z, stretch, turn]
-function melt(parts) {
+export function melt(parts) {
   const [pos, nor, col] = [[], [], []];
   const e = new THREE.Vector3();
   for (const [shape, color, x = 0, y = 0, z = 0, size = [1, 1, 1], turn = [0, 0, 0]] of parts) {

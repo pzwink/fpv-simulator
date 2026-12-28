@@ -4,8 +4,15 @@ import { readFile } from 'node:fs/promises';
 import { pavement, replaced } from '../js/landmarks.js';
 import { Beast } from '../js/dragon.js';
 import { Runner } from '../js/kid.js';
-import { floorAt, roofAt as rockAt } from '../js/cavern.js';
+import { Cavern, DOOR, STREET, floorAt, roofAt as rockAt, touch } from '../js/cavern.js';
+import { buildCar } from '../js/autos.js';
+import { EVERYDAY, FAMOUS } from '../js/garage.js';
+import { Showroom, onShow, showPlaces } from '../js/showroom.js';
+import { JUMPERS, SPOT, jump } from '../js/trampoline.js';
 import { roofAt, wing } from '../js/neighborhood.js';
+import { HOLE } from '../js/place.js';
+import { Drone } from '../js/physics.js';
+import * as THREE from '../vendor/three.module.js';
 const map = JSON.parse(await readFile(new URL('../assets/neighborhood.json', import.meta.url), 'utf8'));
 
 test('a roof stays between eaves and ridge and peaks where its ridge lies', () => {
@@ -91,7 +98,7 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
 test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
   const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
   const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
-  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse'])
+  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse', 'autos', 'garage', 'showroom', 'trampoline'])
     for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
 });
 
@@ -183,4 +190,68 @@ test('the dragon strikes with claws, jaws and tail, and always misses', () => {
 test('the cavern has room between floor and roof', () => {
   for (const [x, z] of [[0, 0], [0, 34], [0, 78], [-30, 60], [30, 20], [0, 105]]) assert.ok(rockAt(x, z) - floorAt(x, z) > 14, `${x}, ${z}`);
   assert.ok(rockAt(0, 0) < -10);
+});
+
+test('every car has its true size, stands on its wheels and closes its body', () => {
+  for (const [key, c] of Object.entries({ ...FAMOUS, ...EVERYDAY })) {
+    const g = buildCar(c, 1);
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    assert.ok(Math.abs(max.x - min.x - c.L) < 0.2, `${key} is ${max.x - min.x} m long`);
+    assert.ok(max.z - min.z > c.W - 0.12 && max.z - min.z < c.W + 0.45, `${key} is ${max.z - min.z} m wide`);
+    assert.ok(max.y > c.H - 0.05 && max.y < c.H + 0.2, `${key} is ${max.y} m tall`);
+    assert.ok(Math.abs(min.y) < 0.03, `${key} stands at ${min.y}`);
+    const n = g.attributes.normal;
+    for (let i = 0; i < n.count; i += 7) assert.ok(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.9, `${key} normal ${i}`);
+    if (c.year) assert.ok(c.make && c.model && c.facts.length === 3 && c.from, key);
+  }
+});
+
+test('the famous cars stand apart on the car park, noses to the aisle', () => {
+  const q = showPlaces();
+  assert.equal(q.length, 16);
+  q.forEach((a, i) => {
+    assert.ok(onShow(a.x, a.z, 0), a.key);
+    for (const b of q.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4, `${a.key} and ${b.key}`);
+  });
+});
+
+test('the card names the car a drone looks at, not one beside or behind it', () => {
+  const famous = [{ key: 'ahead', x: 0, y: 0, z: -6 }, { key: 'beside', x: 3, y: 0, z: 0.5 }, { key: 'behind', x: 0, y: 0, z: 3 }];
+  const faced = (yaw) => Showroom.prototype.faced.call({ famous, shown: null }, { x: 0, y: 1, z: 0 }, yaw)?.key;
+  assert.equal(faced(0), 'ahead');
+  assert.equal(faced(Math.PI), 'behind');
+  assert.equal(faced(-Math.PI / 2), 'beside');
+});
+
+test('the old gate lets a drone through to the street and keeps its flight going', () => {
+  const [X0, Z0] = [HOLE.x, HOLE.z];
+  assert.equal(touch(X0, -55, Z0 + 111.9, 0.12), false);
+  assert.equal(touch(X0 + 5, -55, Z0 + 111.9, 0.12), 'Hit the rock');
+  assert.equal(touch(X0, -47, Z0 + 111.9, 0.12), 'Hit the rock');
+  const drone = new Drone();
+  drone.reset(new THREE.Vector3(X0, -55, Z0 + 111), Math.PI);
+  drone.armed = true;
+  drone.vel.set(0, 0, 9);
+  const leap = Cavern.prototype.leap;
+  assert.equal(leap(drone), false);
+  drone.pos.z += 1.5;
+  globalThis.document ??= { createElement: () => ({ style: {}, remove() {} }), body: { append() {} } };
+  assert.equal(leap(drone), true);
+  assert.ok(Math.hypot(drone.pos.x - STREET.x, drone.pos.z - STREET.z) < 0.01);
+  const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(drone.quat);
+  assert.ok(ahead.dot(drone.vel.clone().normalize()) > 0.99 && drone.vel.length() < 5.01);
+  assert.ok(ahead.x > 0.99);
+  assert.ok(!drone.crashed && drone.armed && DOOR.z > 111.5);
+});
+
+test('the children on the trampoline jump out of step and never leave it', () => {
+  assert.equal(JUMPERS.filter((k) => k.demon).length, 1);
+  for (const { beat, u, v } of JUMPERS) {
+    assert.ok(Math.hypot(u, v) < 1.2);
+    let [low, high] = [9, -9];
+    for (let t = 0; t < beat; t += 0.01) [low, high] = [Math.min(low, jump(t, beat)), Math.max(high, jump(t, beat))];
+    assert.ok(low < -0.3 && low > -0.4 && high > 0.8 && high < 2, `${low} ${high}`);
+  }
+  assert.ok(Math.hypot(SPOT[0] - STREET.x, SPOT[1] - STREET.z) < 60);
 });
