@@ -162,7 +162,10 @@ export function bungalow(town) {
   pane(house.w, 'glass', front(-4.7), 2, 1.7, 1.6);
   pane(house.w, 'sash', front(-2.2), 2, 0.95, 1.6);
   frame(house.w, front(-0.6), FLOOR + 0.1, 1.05, 2.1);
-  house.w.pic('leaf', front(-0.6), FLOOR, 1.05, 2.1, 0.05, [0.7, 0.5, 0.36]);
+  // the front door stands open: js/wonder.js looks after what lies behind it
+  g.box(trim, -8.26, -7.24, FLOOR + 0.02, FLOOR + 2.08, -0.07, -0.02, [0.075, 0.034, 0.018]);
+  for (const v of [-0.1, 0]) g.box(metal, -8.17, -8.12, FLOOR + 0.95, FLOOR + 1.1, v - 0.02, v + 0.02, [0.5, 0.36, 0.14]);
+  town.threshold = { p: g.p(-7.25, FLOOR, -0.6), yaw: S[2] };
   pane(house.w, 'glass', front(0.9), 2, 1.1, 1.6);
   pane(house.w, 'sash', front(3.6), 1.85, 1.15, 1.75);
   const south = (u) => u + 7.2;

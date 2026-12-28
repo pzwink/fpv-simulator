@@ -70,7 +70,8 @@ assets/neighborhood.json (Ohio Neighborhood)
   hall inside the school (js/hall.js), the inside of the church
   (js/nave.js), the kid on the field (js/kid.js), the hole in the lawn
   with the cavern below (js/cavern.js) and its dragon (js/dragon.js) and the
-  trampoline (js/trampoline.js) are made up
+  trampoline (js/trampoline.js) are made up, and so is the sea of stars behind
+  an open front door (js/wonder.js): computed as it is shown, no picture included
 
 Cars (js/autos.js, js/garage.js, js/showroom.js)
   Modelled by hand for this project from published dimensions; no model,

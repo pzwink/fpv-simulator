@@ -9,6 +9,7 @@ import { buildCar } from '../js/autos.js';
 import { EVERYDAY, FAMOUS } from '../js/garage.js';
 import { Showroom, onShow, showPlaces } from '../js/showroom.js';
 import { JUMPERS, SPOT, jump } from '../js/trampoline.js';
+import { DEEP, REACH, WATER, gap, inward, pass } from '../js/wonder.js';
 import { roofAt, wing } from '../js/neighborhood.js';
 import { HOLE } from '../js/place.js';
 import { Drone } from '../js/physics.js';
@@ -98,7 +99,7 @@ test('the map holds shapes only: no names, addresses, coordinates or map ids', (
 test('every module of the neighbourhood carries the revision, so that no browser mixes old and new files', async () => {
   const text = (name) => readFile(new URL(name, import.meta.url), 'utf8');
   const listed = (await text('../index.html')).match(/const modules = '([^']+)'/)[1].split(' ');
-  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse', 'autos', 'garage', 'showroom', 'trampoline'])
+  for (const name of ['neighborhood', 'landmarks', 'civic', 'hall', 'nave', 'kid', 'cavern', 'dragon', 'bluehouse', 'whitehouse', 'autos', 'garage', 'showroom', 'trampoline', 'wonder'])
     for (const [, used] of (await text(`../js/${name}.js`)).matchAll(/from '\.\/([\w-]+)\.js'/g)) assert.ok(listed.includes(used), used);
 });
 
@@ -254,4 +255,33 @@ test('the children on the trampoline jump out of step and never leave it', () =>
     assert.ok(low < -0.3 && low > -0.4 && high > 0.8 && high < 2, `${low} ${high}`);
   }
   assert.ok(Math.hypot(SPOT[0] - STREET.x, SPOT[1] - STREET.z) < 60);
+});
+
+test('the open front door leads down to the sea of stars and back, and only the door does', () => {
+  const o = { x: -500, y: -0.5, z: 700, c: Math.cos(0.04), s: Math.sin(0.04) };
+  const at = (x, y, z) => new THREE.Vector3(o.x + x * o.c - z * o.s, o.y + y, o.z + x * o.s + z * o.c);
+  const along = (v) => new THREE.Vector3(v * o.c, 0, v * o.s);
+  assert.ok(gap(o, at(0, 1, 0), 0.12) && gap(o, at(0, 1, 0.4), 0.12));
+  assert.ok(!gap(o, at(0, 1, 0.6), 0.12) && !gap(o, at(0, 2.2, 0), 0.12) && !gap(o, at(3, 1, 0), 0.12));
+  const drone = new Drone();
+  const fly = (p, v) => {
+    drone.reset(p, 0);
+    drone.vel.copy(v);
+    return pass(o, drone);
+  };
+  assert.ok(!fly(at(-1, 1, 0), along(4))); // still on the porch
+  assert.ok(!fly(at(0, 1, 0), along(-4))); // on the way out
+  assert.ok(!fly(at(0, 1, 0.8), along(4))); // beside the door
+  assert.ok(fly(at(0, 1, 0.1), along(4)));
+  const [x, y, z] = inward(o, drone.pos);
+  assert.ok(Math.abs(drone.pos.y - (o.y + 1 - DEEP)) < 1e-6 && Math.abs(x) < 1e-6 && Math.abs(y - 1) < 1e-6 && Math.abs(z - 0.1) < 1e-6);
+  assert.ok(!pass(o, drone), 'does not bounce straight back');
+  drone.vel.copy(along(-4));
+  assert.ok(pass(o, drone));
+  assert.ok(Math.abs(drone.pos.y - (o.y + 1)) < 1e-6 && inward(o, drone.pos)[0] < -0.17);
+  assert.ok(!pass(o, drone));
+  // the edge of that world holds softly
+  fly(at(REACH.x + 80, 50 - DEEP, 0), along(9));
+  const edge = inward(o, drone.pos);
+  assert.ok(Math.abs(edge[0] - REACH.x - REACH.r) < 1e-6 && Math.abs(edge[1] - REACH.top) < 1e-6 && drone.vel.length() < 1e-6 && WATER < 0);
 });

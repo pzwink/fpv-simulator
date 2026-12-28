@@ -10,6 +10,7 @@ import { known as painted, landmarks, pavement, replaced, taken } from './landma
 import { Cavern, touch } from './cavern.js';
 import { Showroom } from './showroom.js';
 import { Trampoline } from './trampoline.js';
+import { Wonder } from './wonder.js';
 import { Kid } from './kid.js';
 import { BOUNDS, FIELD, HOLE, groundAt, hood, standAt } from './place.js';
 import { shared, surface } from './surfaces.js';
@@ -187,6 +188,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this.kid = new Kid(s);
     this.cavern = new Cavern(s);
     this.yard = new Trampoline(this, s);
+    this.wonder = new Wonder(s, this.threshold);
     this._updateScenery = addSky(s);
   }
 
@@ -201,6 +203,7 @@ export class NeighborhoodWorld extends CampusWorld {
     this._file({ bar: [a, b], thick }, Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[2], b[2]) - m, Math.max(a[2], b[2]) + m);
   }
   _touch(p, r, bulky = false) {
+    if (this.wonder?.gap(p, r)) return false;
     const rock = this.cavern ? touch(p.x, p.y, p.z, r) : null;
     if (rock !== null) return rock;
     const child = !bulky && this.yard?.hit(p, r);

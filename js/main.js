@@ -1255,7 +1255,7 @@ function updateHud(cam) {
       `<span class="chip mono">${fmtTime(game.flightTime)}</span>`;
     hud.gimbal.style.display = settings.view === 'fpv' ? '' : 'none';
     hud.telem.innerHTML = [
-      ['Height', (world.cavern && alt < -2 ? alt : Math.max(0,alt)).toFixed(1), 'm'],
+      ['Height', (world.wonder && alt < -150 ? drone.pos.y - world.ground(drone.pos.x, drone.pos.z, drone.pos.y) : world.cavern && alt < -2 ? alt : Math.max(0,alt)).toFixed(1), 'm'],
       ['From home',dist.toFixed(0),'m'],
       ['Speed',hsp.toFixed(1),'m/s'],
       ['Climb',drone.vel.y.toFixed(1),'m/s']
@@ -1406,6 +1406,10 @@ function physicsStep(dt) {
     trail.clear();
     history.clear();
     flash('Through the old gate…', 2200);
+  }
+  if (world.wonder?.pass(drone)) {
+    trail.clear();
+    history.clear();
   }
   const dist = away(drone.pos.x, drone.pos.z);
   if (!drone.crashed && (dist > MAX_R || drone.pos.y > MAX_ALT))
@@ -1561,7 +1565,7 @@ function placeCameras(dt) {
     orbit.pitch *= Math.exp(-dt * 9);
   }
   const yaw = chaseYaw + orbit.yaw,
-    elev = 0.48 + orbit.pitch;
+    elev = 0.48 - 0.36 * (chaseLow += ((world.wonder?.inside ? 1 : 0) - chaseLow) * (1 - Math.exp(-dt * 0.9))) + orbit.pitch;
   orbit.zoom += ((orbit.id === null ? 0 : 1) - orbit.zoom) * (1 - Math.exp(-dt * 14));
   const radius = 1.84 - 0.58 * orbit.zoom;
   const range = Math.cos(elev) * radius;
@@ -1587,6 +1591,7 @@ function placeCameras(dt) {
 
 // Large solid objects only (for the chase camera).
 let camFree = 1;
+let chaseLow = 0; // behind the open door it looks up at the sky
 function bulky(p, r) {
   if (world.bulky?.(p, r)) return true;
   for (const b of world.boxes) {
@@ -1752,6 +1757,7 @@ function frame(now) {
   }
   world.kid?.update(isPaused() ? 0 : dt, drone);
   world.yard?.update(isPaused() ? 0 : dt, drone);
+  world.wonder?.update(isPaused() ? 0 : dt, drone, cam, renderer, world, settings.sound);
   world.cavern?.update(isPaused() ? 0 : dt, drone, cam, world, settings.sound);
   world.autos?.update(dt, drone, cam, renderer, scene, { level: quality.level, card: settings.showHud });
   if (duo.on) duo.film(cam);

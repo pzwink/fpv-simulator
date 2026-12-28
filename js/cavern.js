@@ -475,7 +475,7 @@ export class Cavern {
   }
   update(dt, drone, cam, scene, loud) {
     const p = cam.position;
-    const below = p.y < groundAt(p.x, p.z) - 5;
+    const below = p.y < groundAt(p.x, p.z) - 5 && p.y > -150;
     this.group.visible = below || Math.hypot(p.x - X0, p.z - Z0) < 160;
     const [x, y, z] = [drone.pos.x - X0, drone.pos.y, drone.pos.z - Z0];
     const inside = y < -14 && reach(x, z) < 1.1;
